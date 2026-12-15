@@ -56,6 +56,26 @@ La IA propuso estas opciones. Mauri aprobó Swagger UI: ya lo había usado en Br
 | Prueba manual en computadora y celular | Mauri | Funciona bien en ambos, incluido el diseño responsive. Quedan por ajustar algunos detalles visuales |
 | Publicación y despliegue | Mauri | El 15/12/2026, Claude ejecutó `npm run smoke` tres veces contra <https://lista-de-tareas-jade.vercel.app>: los siete pasos pasaron en todas. Es una muestra con poco tráfico; no garantiza que el estado se conserve |
 
+Ejemplo de una ejecución hecha por Mauri:
+
+```bash
+npm run smoke -- https://lista-de-tareas-jade.vercel.app
+```
+
+```text
+Probando https://lista-de-tareas-jade.vercel.app
+
+OK    crear: POST /api/tasks -> 201
+OK    listar: GET /api/tasks -> 200
+OK    editar: PATCH /api/tasks/fe3ff703-f26b-4e43-aea8-95e5de50ddc1 -> 200
+OK    completar: PATCH /api/tasks/fe3ff703-f26b-4e43-aea8-95e5de50ddc1 -> 200
+OK    rechazar título vacío: POST /api/tasks -> 400
+OK    borrar: DELETE /api/tasks/fe3ff703-f26b-4e43-aea8-95e5de50ddc1 -> 204
+OK    confirmar borrado: DELETE /api/tasks/fe3ff703-f26b-4e43-aea8-95e5de50ddc1 -> 404
+
+Flujo completo correcto.
+```
+
 El harness del repositorio tiene tres partes: reglas en `AGENTS.md`, verificación en `npm run check` y repetición automática en GitHub Actions. Para que la última sea un bloqueo real, hay que exigirla en la configuración de la rama `main`.
 
 ## 6. Lo que falló y se corrigió
