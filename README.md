@@ -45,7 +45,7 @@ En otra terminal:
 npm run smoke
 ```
 
-El script crea, lista, edita, completa y borra una tarea, y verifica dos errores esperados. Para probar a mano, abrir <http://localhost:3000>, crear algunas tareas y recargar la página: deben seguir allí. Al detener y volver a iniciar el servidor, la lista queda vacía.
+El script crea, lista, edita, completa, mueve y borra tareas de prueba, y verifica dos errores esperados. Para probar a mano, abrir <http://localhost:3000>, crear algunas tareas y recargar la página: deben seguir allí. Al detener y volver a iniciar el servidor, la lista queda vacía.
 
 El mismo script sirve contra el despliegue: `npm run smoke -- https://lista-de-tareas-jade.vercel.app`.
 

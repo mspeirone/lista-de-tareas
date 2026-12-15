@@ -53,10 +53,10 @@ La IA propuso estas opciones. Mauri aprobó Swagger UI: ya lo había usado en Br
 | Flujo de la API | Claude | `npm run smoke` contra la versión de producción en local |
 | Interfaz | Claude | Recorrido automatizado en navegador a 1280, 375 y 320 px, más revisión de capturas |
 | Revisión del código | Mauri | En curso. `[COMPLETAR al terminar: qué archivos revisó y qué observó]` |
-| Prueba manual en computadora y celular | Mauri | Primera versión: funciona bien en ambos, incluido el diseño responsive. De allí surgieron los ajustes de la sección 7. `[COMPLETAR: resultado de la segunda versión, en especial el arrastre con el dedo]` |
-| Publicación y despliegue | Mauri | El 15/12/2026, Claude ejecutó `npm run smoke` tres veces contra <https://lista-de-tareas-jade.vercel.app>: los siete pasos pasaron en todas. Es una muestra con poco tráfico; no garantiza que el estado se conserve |
+| Prueba manual en computadora y celular | Mauri | Primera versión: funciona bien en ambos, incluido el diseño responsive. De allí surgieron los ajustes de la sección 7. Segunda versión, en celular: excelente |
+| Publicación y despliegue | Mauri | El 15/12/2026, Claude ejecutó `npm run smoke` tres veces contra <https://lista-de-tareas-jade.vercel.app>: los siete pasos pasaron en todas. Tras publicar la segunda versión se agregó al script la prueba de mover una tarea; los once pasos pasaron en otras tres ejecuciones. Es una muestra con poco tráfico; no garantiza que el estado se conserve |
 
-Ejemplo de una ejecución hecha por Mauri:
+Ejemplo de una ejecución hecha por Mauri sobre la primera versión:
 
 ```bash
 npm run smoke -- https://lista-de-tareas-jade.vercel.app
@@ -101,7 +101,7 @@ Con la primera versión desplegada, Mauri la probó y pidió cambios. Se trabaja
 
 **Un cambio en la API.** Para conservar el orden al recargar, `PATCH /api/tasks/{id}` acepta ahora `position`. Se extendió la ruta existente, sin crear otra ni agregar dependencias, y se actualizaron el contrato, Swagger y las pruebas.
 
-**Qué detectó la verificación.** La IA recorrió la interfaz en un navegador, contra un servidor local. Allí aparecieron dos defectos que `npm run check` no detectaba: el foco del teclado se perdía después de borrar y la marca de selección se veía descentrada. Ambos se corrigieron. El arrastre con el dedo se probó solo con un gesto simulado.
+**Qué detectó la verificación.** La IA recorrió la interfaz en un navegador, contra un servidor local. Allí aparecieron dos defectos que `npm run check` no detectaba: el foco del teclado se perdía después de borrar y la marca de selección se veía descentrada. Ambos se corrigieron. El arrastre con el dedo se probó con un gesto simulado; después, Mauri probó la versión en su celular.
 
 ## 8. Límites y próximos pasos
 
@@ -114,6 +114,6 @@ Con la primera versión desplegada, Mauri la probó y pidió cambios. Se trabaja
 
 **Tiempo.** Llegar al sistema desplegado y funcionando llevó 2 horas. Incluye conversar el challenge con el agente, configurar el proyecto y los accesos en VS Code, crear el repositorio en GitHub, crear la cuenta de Vercel, conectarla y desplegar.
 
-Después de ese punto, Mauri estima una hora más para revisar el código y la documentación, además de los ajustes de diseño. `[COMPLETAR al terminar: tiempo real.]`
+La segunda versión llevó 45 minutos más. `[COMPLETAR al terminar: tiempo de la revisión del código y las decisiones, todavía pendiente.]`
 
 `[COMPLETAR: qué haría distinto y qué le resultó más difícil de delegar.]`
