@@ -14,6 +14,14 @@ const globalStore = globalThis as typeof globalThis & {
 
 const tasks = (globalStore.__tasks ??= new Map<string, Task>());
 
+/** El orden de la lista es el de inserción en el Map: para mover una tarea, se lo vuelve a cargar. */
+function moveTo(task: Task, position: number): void {
+  const ordered = [...tasks.values()].filter(({ id }) => id !== task.id);
+  ordered.splice(position, 0, task);
+  tasks.clear();
+  for (const item of ordered) tasks.set(item.id, item);
+}
+
 export const taskStore = {
   list(): Task[] {
     return [...tasks.values()];
@@ -35,6 +43,7 @@ export const taskStore = {
       status: changes.status ?? current.status,
     };
     tasks.set(id, updated);
+    if (changes.position !== undefined) moveTo(updated, changes.position);
     return updated;
   },
 
