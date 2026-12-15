@@ -1,0 +1,152 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { DELETE, PATCH } from "@/app/api/tasks/[id]/route";
+import { GET, POST } from "@/app/api/tasks/route";
+import { openApiDocument } from "@/lib/openapi";
+import { taskSchema, type Task } from "@/lib/task-schema";
+import { taskStore } from "@/lib/task-store";
+
+const URL_BASE = "http://localhost/api/tasks";
+const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
+
+const request = (method: string, body?: unknown) =>
+  new Request(URL_BASE, {
+    method,
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+
+const context = (id: string) => ({ params: Promise.resolve({ id }) });
+
+async function createTask(title = "Preparar la demo"): Promise<Task> {
+  const response = await POST(request("POST", { title }));
+  return response.json();
+}
+
+async function listTasks(): Promise<Task[]> {
+  return GET().json();
+}
+
+beforeEach(() => taskStore.clear());
+
+describe("GET /api/tasks", () => {
+  it("devuelve una lista vacía al iniciar", async () => {
+    expect(await listTasks()).toEqual([]);
+  });
+
+  it("devuelve las tareas en orden de creación", async () => {
+    await createTask("Primera");
+    await createTask("Segunda");
+    expect((await listTasks()).map((task) => task.title)).toEqual(["Primera", "Segunda"]);
+  });
+});
+
+describe("POST /api/tasks", () => {
+  it("crea una tarea pendiente y quita los espacios sobrantes", async () => {
+    const response = await POST(request("POST", { title: "  Revisar la API  " }));
+    const task = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(taskSchema.parse(task)).toMatchObject({ title: "Revisar la API", status: "pending" });
+    expect(await listTasks()).toEqual([task]);
+  });
+
+  it.each([
+    ["sin título", {}],
+    ["título vacío", { title: "   " }],
+    ["título que no es texto", { title: 42 }],
+    ["título demasiado largo", { title: "a".repeat(201) }],
+    ["campo desconocido", { title: "Tarea", priority: "alta" }],
+  ])("rechaza: %s", async (_case, body) => {
+    const response = await POST(request("POST", body));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
+    expect(await listTasks()).toEqual([]);
+  });
+
+  it("rechaza un cuerpo que no es JSON", async () => {
+    const response = await POST(request("POST", "{título"));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_JSON");
+  });
+});
+
+describe("PATCH /api/tasks/{id}", () => {
+  it("edita el título sin cambiar el estado", async () => {
+    const task = await createTask();
+    await PATCH(request("PATCH", { status: "completed" }), context(task.id));
+    const response = await PATCH(request("PATCH", { title: "Nuevo título" }), context(task.id));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ...task, title: "Nuevo título", status: "completed" });
+  });
+
+  it("marca como completada y vuelve a pendiente", async () => {
+    const task = await createTask();
+    for (const status of ["completed", "pending"] as const) {
+      const response = await PATCH(request("PATCH", { status }), context(task.id));
+      expect(await response.json()).toEqual({ ...task, status });
+    }
+  });
+
+  it.each([
+    ["sin cambios", {}],
+    ["título vacío", { title: "" }],
+    ["estado inválido", { status: "archivada" }],
+    ["intento de cambiar el ID", { id: UNKNOWN_ID }],
+  ])("rechaza: %s", async (_case, body) => {
+    const task = await createTask();
+    const response = await PATCH(request("PATCH", body), context(task.id));
+    expect(response.status).toBe(400);
+    expect(await listTasks()).toEqual([task]);
+  });
+
+  it("devuelve 404 si la tarea no existe", async () => {
+    const response = await PATCH(request("PATCH", { title: "Otra" }), context(UNKNOWN_ID));
+    expect(response.status).toBe(404);
+    expect((await response.json()).error.code).toBe("TASK_NOT_FOUND");
+  });
+});
+
+describe("DELETE /api/tasks/{id}", () => {
+  it("borra solo la tarea indicada", async () => {
+    const first = await createTask("Primera");
+    const second = await createTask("Segunda");
+    const response = await DELETE(request("DELETE"), context(first.id));
+
+    expect(response.status).toBe(204);
+    expect(await listTasks()).toEqual([second]);
+  });
+
+  it("devuelve 404 si la tarea ya fue borrada", async () => {
+    const task = await createTask();
+    await DELETE(request("DELETE"), context(task.id));
+    expect((await DELETE(request("DELETE"), context(task.id))).status).toBe(404);
+  });
+});
+
+describe("OpenAPI", () => {
+  it("documenta exactamente las rutas del contrato", () => {
+    const operations = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
+      Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`),
+    );
+    expect(operations).toEqual([
+      "GET /api/tasks",
+      "POST /api/tasks",
+      "PATCH /api/tasks/{id}",
+      "DELETE /api/tasks/{id}",
+    ]);
+  });
+
+  it("publica las mismas reglas que valida la API", () => {
+    const { Task, CreateTask, UpdateTask } = openApiDocument.components.schemas;
+    expect(Task).toMatchObject({ required: ["id", "title", "status"] });
+    expect(CreateTask).toMatchObject({
+      required: ["title"],
+      additionalProperties: false,
+      properties: { title: { minLength: 1, maxLength: 200 } },
+    });
+    expect(UpdateTask).toMatchObject({
+      minProperties: 1,
+      properties: { status: { enum: ["pending", "completed"] } },
+    });
+  });
+});
