@@ -49,11 +49,11 @@ La IA propuso estas opciones. Mauri aprobó Swagger UI: ya lo había usado en Br
 
 | Actividad | Ejecutó | Control |
 |---|---|---|
-| Código, pruebas y documentación | Claude | Lint, tipos, 20 pruebas y build (`npm run check`) |
+| Código, pruebas y documentación | Claude | Lint, tipos, 27 pruebas y build (`npm run check`) |
 | Flujo de la API | Claude | `npm run smoke` contra la versión de producción en local |
 | Interfaz | Claude | Recorrido automatizado en navegador a 1280, 375 y 320 px, más revisión de capturas |
 | Revisión del código | Mauri | En curso. `[COMPLETAR al terminar: qué archivos revisó y qué observó]` |
-| Prueba manual en computadora y celular | Mauri | Funciona bien en ambos, incluido el diseño responsive. Quedan por ajustar algunos detalles visuales |
+| Prueba manual en computadora y celular | Mauri | Primera versión: funciona bien en ambos, incluido el diseño responsive. De allí surgieron los ajustes de la sección 7. `[COMPLETAR: resultado de la segunda versión, en especial el arrastre con el dedo]` |
 | Publicación y despliegue | Mauri | El 15/12/2026, Claude ejecutó `npm run smoke` tres veces contra <https://lista-de-tareas-jade.vercel.app>: los siete pasos pasaron en todas. Es una muestra con poco tráfico; no garantiza que el estado se conserve |
 
 Ejemplo de una ejecución hecha por Mauri:
@@ -86,14 +86,31 @@ El harness del repositorio tiene tres partes: reglas en `AGENTS.md`, verificaci�
 
 4. **Acciones de CI desactualizadas.** GitHub Actions advirtió que `actions/checkout@v4` y `actions/setup-node@v4` usaban Node.js 20, ya obsoleto. Mauri trasladó la advertencia; Claude revisó los cambios incompatibles y actualizó ambas a v7.
 
-## 7. Límites y próximos pasos
+## 7. Segunda versión: ajustes después de usarla
+
+Con la primera versión desplegada, Mauri la probó y pidió cambios. Se trabajaron en la rama `v2`, sin tocar producción.
+
+| Pedido de Mauri | Cómo se resolvió |
+|---|---|
+| Íconos en lugar de «Editar» y «Borrar» | Lápiz y papelera, con nombre para lectores de pantalla |
+| Confirmación antes de borrar | Un diálogo muestra qué se va a borrar; el foco empieza en «Cancelar» |
+| Borrar varias tareas juntas | Modo selección, independiente de «completada» |
+| Reordenar arrastrando las filas | Un asa en cada fila, para mouse, dedo o flechas del teclado. El orden se guarda en el servidor |
+
+**Una propuesta de la IA que se rechazó.** Para borrar varias tareas, la IA reutilizó la casilla de «completada»: evitaba una segunda casilla, pero solo permitía borrar tareas terminadas. A Mauri no le gustó mezclar las dos acciones y pidió opciones antes de implementar. La IA presentó tres: un modo selección, una casilla siempre visible y gestos. Mauri eligió la primera, que era también la recomendada.
+
+**Un cambio en la API.** Para conservar el orden al recargar, `PATCH /api/tasks/{id}` acepta ahora `position`. Se extendió la ruta existente, sin crear otra ni agregar dependencias, y se actualizaron el contrato, Swagger y las pruebas.
+
+**Qué detectó la verificación.** La IA recorrió la interfaz en un navegador, contra un servidor local. Allí aparecieron dos defectos que `npm run check` no detectaba: el foco del teclado se perdía después de borrar y la marca de selección se veía descentrada. Ambos se corrigieron. El arrastre con el dedo se probó solo con un gesto simulado.
+
+## 8. Límites y próximos pasos
 
 - El estado puede perderse en Vercel, como anticipa la consigna.
 - La lista es compartida y pública, sin autenticación.
 - El recorrido en navegador se hizo durante el desarrollo y no forma parte del repositorio. Sería la próxima prueba a incorporar.
 - En un producto real, primero se agregaría una base de datos y después usuarios y permisos.
 
-## 8. Aprendizajes
+## 9. Aprendizajes
 
 **Tiempo.** Llegar al sistema desplegado y funcionando llevó 2 horas. Incluye conversar el challenge con el agente, configurar el proyecto y los accesos en VS Code, crear el repositorio en GitHub, crear la cuenta de Vercel, conectarla y desplegar.
 
