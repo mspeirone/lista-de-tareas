@@ -13,7 +13,7 @@ Antes de recibir la consigna, Mauri investigó con Claude dos ideas surgidas en 
 
 De allí surgió un criterio para este trabajo: **una instrucción no es un control**. Las reglas escritas para la IA deben acompañarse de verificaciones que puedan fallar.
 
-`[COMPLETAR: qué le interesaba demostrar con este challenge, en dos o tres frases.]`
+El objetivo de Mauri fue armar un ejemplo de punta a punta: una aplicación sencilla, desplegada rápidamente y desarrollada por completo con un modelo de lenguaje (LLM).
 
 ## 2. Lectura de la consigna
 
@@ -41,7 +41,9 @@ De allí surgió un criterio para este trabajo: **una instrucción no es un cont
 | Tarea inexistente (404) | Mensaje genérico / aviso y recarga | Aviso y recarga | Explica lo ocurrido y deja la lista correcta |
 | Diseño | Copiar la referencia / propuesta propia | Propuesta propia con la misma disposición | La consigna lo permite |
 
-La IA propuso estas opciones. `[COMPLETAR: cuáles aprobó, cuáles cambió y por qué.]`
+La IA propuso estas opciones. Mauri aprobó Swagger UI: ya lo había usado en Briefmatic y lo considera simple y acorde a la necesidad.
+
+`[COMPLETAR: las otras cuatro decisiones siguen en revisión. Indicar cuáles aprobó, cuáles cambió y por qué.]`
 
 ## 5. Qué se delegó y cómo se controló
 
@@ -50,9 +52,9 @@ La IA propuso estas opciones. `[COMPLETAR: cuáles aprobó, cuáles cambió y po
 | Código, pruebas y documentación | Claude | Lint, tipos, 20 pruebas y build (`npm run check`) |
 | Flujo de la API | Claude | `npm run smoke` contra la versión de producción en local |
 | Interfaz | Claude | Recorrido automatizado en navegador a 1280, 375 y 320 px, más revisión de capturas |
-| Revisión del código | `[COMPLETAR]` | `[COMPLETAR: qué archivos revisó y qué observó]` |
-| Prueba manual en computadora y celular | `[COMPLETAR]` | `[COMPLETAR: resultado]` |
-| Publicación y despliegue | Mauri | `[COMPLETAR: resultado de smoke contra Vercel]` |
+| Revisión del código | Mauri | En curso. `[COMPLETAR al terminar: qué archivos revisó y qué observó]` |
+| Prueba manual en computadora y celular | Mauri | Funciona bien en ambos, incluido el diseño responsive. Quedan por ajustar algunos detalles visuales |
+| Publicación y despliegue | Mauri | El 15/12/2026, Claude ejecutó `npm run smoke` tres veces contra <https://lista-de-tareas-jade.vercel.app>: los siete pasos pasaron en todas. Es una muestra con poco tráfico; no garantiza que el estado se conserve |
 
 El harness del repositorio tiene tres partes: reglas en `AGENTS.md`, verificación en `npm run check` y repetición automática en GitHub Actions. Para que la última sea un bloqueo real, hay que exigirla en la configuración de la rama `main`.
 
@@ -62,7 +64,7 @@ El harness del repositorio tiene tres partes: reglas en `AGENTS.md`, verificaci�
 2. **Carga inicial.** El lint rechazó la primera versión por actualizar el estado dentro de un efecto. Se reescribió sin desactivar la regla.
 3. **Mensajes en inglés.** Los errores por campos desconocidos usaban el texto de la biblioteca. Se definieron mensajes en español.
 
-`[COMPLETAR: otros problemas encontrados en la revisión o el despliegue.]`
+4. **Acciones de CI desactualizadas.** GitHub Actions advirtió que `actions/checkout@v4` y `actions/setup-node@v4` usaban Node.js 20, ya obsoleto. Mauri trasladó la advertencia; Claude revisó los cambios incompatibles y actualizó ambas a v7.
 
 ## 7. Límites y próximos pasos
 
@@ -73,4 +75,8 @@ El harness del repositorio tiene tres partes: reglas en `AGENTS.md`, verificaci�
 
 ## 8. Aprendizajes
 
-`[COMPLETAR: qué haría distinto, qué le resultó más difícil de delegar y cuánto tiempo le llevó.]`
+**Tiempo.** Llegar al sistema desplegado y funcionando llevó 2 horas. Incluye conversar el challenge con el agente, configurar el proyecto y los accesos en VS Code, crear el repositorio en GitHub, crear la cuenta de Vercel, conectarla y desplegar.
+
+Después de ese punto, Mauri estima una hora más para revisar el código y la documentación, además de los ajustes de diseño. `[COMPLETAR al terminar: tiempo real.]`
+
+`[COMPLETAR: qué haría distinto y qué le resultó más difícil de delegar.]`

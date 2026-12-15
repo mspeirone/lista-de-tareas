@@ -4,9 +4,9 @@ Aplicación para listar, crear, editar, completar y borrar tareas, con interfaz 
 
 | Recurso | Enlace |
 |---|---|
-| Aplicación | `[COMPLETAR: URL de Vercel]` |
-| Documentación de la API | `[COMPLETAR: URL de Vercel]/docs` |
-| Documento OpenAPI | `[COMPLETAR: URL de Vercel]/api/openapi.json` |
+| Aplicación | <https://lista-de-tareas-jade.vercel.app> |
+| Documentación de la API | <https://lista-de-tareas-jade.vercel.app/docs> |
+| Documento OpenAPI | <https://lista-de-tareas-jade.vercel.app/api/openapi.json> |
 | Registro del proceso | [docs/JOURNEY.md](docs/JOURNEY.md) |
 
 ## Ejecutar en local
@@ -47,7 +47,7 @@ npm run smoke
 
 El script crea, lista, edita, completa y borra una tarea, y verifica dos errores esperados. Para probar a mano, abrir <http://localhost:3000>, crear algunas tareas y recargar la página: deben seguir allí. Al detener y volver a iniciar el servidor, la lista queda vacía.
 
-El mismo script sirve contra el despliegue: `npm run smoke -- https://mi-proyecto.vercel.app`.
+El mismo script sirve contra el despliegue: `npm run smoke -- https://lista-de-tareas-jade.vercel.app`.
 
 ## API
 
