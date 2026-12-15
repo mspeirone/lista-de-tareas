@@ -59,7 +59,7 @@ export const openApiDocument = {
         summary: "Listar las tareas",
         responses: {
           200: {
-            description: "Todas las tareas, en orden de creación.",
+            description: "Todas las tareas, en el orden de la lista. Las nuevas se agregan al final.",
             content: json({ type: "array", items: ref("Task") }, [exampleTask]),
           },
         },
@@ -83,8 +83,9 @@ export const openApiDocument = {
       patch: {
         tags: ["Tareas"],
         operationId: "updateTask",
-        summary: "Editar el título o cambiar el estado",
-        description: "Se envían solo los campos que cambian; al menos uno es obligatorio.",
+        summary: "Editar el título, cambiar el estado o mover la tarea",
+        description:
+          "Se envían solo los campos que cambian; al menos uno es obligatorio. `position` es el lugar en la lista, desde 0; un valor mayor que el último lugar mueve la tarea al final. No se incluye en la respuesta: el orden se obtiene al listar.",
         parameters: [idParameter],
         requestBody: {
           required: true,

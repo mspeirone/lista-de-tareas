@@ -50,7 +50,7 @@ export function useTasks() {
       if (error instanceof ApiError && error.status === 404) {
         // La memoria se reinició, respondió otra instancia o alguien borró la tarea.
         await load();
-        setErrorMessage("Esa tarea ya no está en el servidor. La lista se actualizó.");
+        setErrorMessage("Una tarea ya no estaba en el servidor. La lista se actualizó.");
       } else {
         setErrorMessage(messageFrom(error));
       }
@@ -77,10 +77,28 @@ export function useTasks() {
         setTasks((current) => current.map((task) => (task.id === id ? updated : task)));
       }),
 
-    removeTask: (id: string) =>
+    moveTask: (id: string, position: number) =>
       run(async () => {
-        await tasksApi.remove(id);
-        setTasks((current) => current.filter((task) => task.id !== id));
+        const moved = await tasksApi.update(id, { position });
+        setTasks((current) => {
+          const others = current.filter((task) => task.id !== id);
+          return [...others.slice(0, position), moved, ...others.slice(position)];
+        });
+      }),
+
+    /** Borra una o varias tareas. Si alguna falla, las demás igual se borran. */
+    removeTasks: (ids: string[]) =>
+      run(async () => {
+        const results = await Promise.allSettled(ids.map((id) => tasksApi.remove(id)));
+        const removed = ids.filter((_, index) => results[index]?.status === "fulfilled");
+        setTasks((current) => current.filter((task) => !removed.includes(task.id)));
+
+        const errors = results.flatMap((result) =>
+          result.status === "rejected" ? [result.reason] : [],
+        );
+        // Un 404 solo indica que la tarea ya no existía; se informa primero cualquier otra falla.
+        const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+        if (errors.length > 0) throw errors.find((error) => !isNotFound(error)) ?? errors[0];
       }),
   };
 }

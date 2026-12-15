@@ -91,12 +91,30 @@ describe("PATCH /api/tasks/{id}", () => {
     ["sin cambios", {}],
     ["título vacío", { title: "" }],
     ["estado inválido", { status: "archivada" }],
+    ["posición negativa", { position: -1 }],
+    ["posición no entera", { position: 1.5 }],
+    ["posición que no es número", { position: "1" }],
     ["intento de cambiar el ID", { id: UNKNOWN_ID }],
   ])("rechaza: %s", async (_case, body) => {
     const task = await createTask();
     const response = await PATCH(request("PATCH", body), context(task.id));
     expect(response.status).toBe(400);
     expect(await listTasks()).toEqual([task]);
+  });
+
+  it.each([
+    ["al principio", "C", 0, ["C", "A", "B"]],
+    ["hacia abajo", "A", 1, ["B", "A", "C"]],
+    ["al mismo lugar", "B", 1, ["A", "B", "C"]],
+    ["más allá del final", "A", 99, ["B", "C", "A"]],
+  ])("mueve una tarea: %s", async (_case, title, position, expected) => {
+    for (const name of ["A", "B", "C"]) await createTask(name);
+    const task = (await listTasks()).find((item) => item.title === title)!;
+    const response = await PATCH(request("PATCH", { position }), context(task.id));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(task);
+    expect((await listTasks()).map((item) => item.title)).toEqual(expected);
   });
 
   it("devuelve 404 si la tarea no existe", async () => {
@@ -146,7 +164,10 @@ describe("OpenAPI", () => {
     });
     expect(UpdateTask).toMatchObject({
       minProperties: 1,
-      properties: { status: { enum: ["pending", "completed"] } },
+      properties: {
+        status: { enum: ["pending", "completed"] },
+        position: { type: "integer", minimum: 0 },
+      },
     });
   });
 });

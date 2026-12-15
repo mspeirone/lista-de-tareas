@@ -1,15 +1,27 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type ComponentProps, type CSSProperties, type FormEvent } from "react";
+import { EditIcon, GripIcon, TrashIcon } from "@/components/icons";
 import { TITLE_MAX_LENGTH, type Task, type UpdateTask } from "@/lib/task-schema";
 
 type Props = {
   task: Task;
   onUpdate: (id: string, changes: UpdateTask) => Promise<boolean>;
-  onRemove: (id: string) => Promise<boolean>;
+  onRequestRemove: () => void;
+  /** Desplazamiento de la fila mientras se reordena la lista. */
+  style?: CSSProperties;
+  isDragging: boolean;
+  handleProps: ComponentProps<"button">;
 };
 
-export function TaskItem({ task, onUpdate, onRemove }: Props) {
+export function TaskItem({
+  task,
+  onUpdate,
+  onRequestRemove,
+  style,
+  isDragging,
+  handleProps,
+}: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -40,7 +52,7 @@ export function TaskItem({ task, onUpdate, onRemove }: Props) {
 
   if (isEditing) {
     return (
-      <li className="task">
+      <li className="task" style={style}>
         <form className="task-editor" onSubmit={handleEditSubmit}>
           <input
             className="text-input"
@@ -72,7 +84,21 @@ export function TaskItem({ task, onUpdate, onRemove }: Props) {
   }
 
   return (
-    <li className="task" aria-busy={saving}>
+    <li
+      className={isDragging ? "task task-row is-dragging" : "task task-row"}
+      style={style}
+      aria-busy={saving}
+    >
+      <button
+        className="drag-handle"
+        type="button"
+        title="Mover"
+        aria-label={`Mover: ${task.title}`}
+        aria-describedby="reorder-help"
+        {...handleProps}
+      >
+        <GripIcon />
+      </button>
       <label className="task-label">
         <input
           type="checkbox"
@@ -87,22 +113,24 @@ export function TaskItem({ task, onUpdate, onRemove }: Props) {
       <div className="task-actions">
         <button
           ref={editButton}
-          className="button button-link"
+          className="button button-link button-icon"
           type="button"
+          title="Editar"
           aria-label={`Editar: ${task.title}`}
           onClick={() => setDraft(task.title)}
           disabled={saving}
         >
-          Editar
+          <EditIcon />
         </button>
         <button
-          className="button button-link button-danger"
+          className="button button-link button-icon button-danger"
           type="button"
+          title="Borrar"
           aria-label={`Borrar: ${task.title}`}
-          onClick={() => save(() => onRemove(task.id))}
+          onClick={onRequestRemove}
           disabled={saving}
         >
-          Borrar
+          <TrashIcon />
         </button>
       </div>
     </li>
