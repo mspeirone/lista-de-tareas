@@ -237,47 +237,6 @@ h2 {
   gap: 0.5rem;
 }
 
-/* Sin touch-action, en celular el gesto desplazaría la página en lugar de mover la fila. */
-.drag-handle {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-  height: 2.75rem;
-  margin: 0 -0.5rem 0 -0.5rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: grab;
-  touch-action: none;
-}
-
-.drag-handle:hover {
-  background: var(--background);
-}
-
-.is-sorting {
-  user-select: none;
-}
-
-.is-sorting .task {
-  transition: transform 150ms ease;
-}
-
-.is-sorting .is-dragging {
-  position: relative;
-  z-index: 1;
-  background: var(--surface);
-  box-shadow: 0 0.25rem 1rem rgb(20 36 43 / 25%);
-  transition: none;
-}
-
-.is-dragging .drag-handle {
-  cursor: grabbing;
-}
-
 .task-label {
   display: flex;
   flex: 1;
@@ -445,10 +404,6 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .skeleton span {
     animation: none;
-  }
-
-  .is-sorting .task {
-    transition: none;
   }
 }
 

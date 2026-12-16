@@ -77,15 +77,6 @@ export function useTasks() {
         setTasks((current) => current.map((task) => (task.id === id ? updated : task)));
       }),
 
-    moveTask: (id: string, position: number) =>
-      run(async () => {
-        const moved = await tasksApi.update(id, { position });
-        setTasks((current) => {
-          const others = current.filter((task) => task.id !== id);
-          return [...others.slice(0, position), moved, ...others.slice(position)];
-        });
-      }),
-
     /** Borra una o varias tareas. Si alguna falla, las demás igual se borran. */
     removeTasks: (ids: string[]) =>
       run(async () => {

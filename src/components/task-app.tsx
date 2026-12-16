@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { NewTaskForm } from "@/components/new-task-form";
-import { TaskList } from "@/components/task-list";
+import { TaskItem } from "@/components/task-item";
 import { SelectionList, SelectionToolbar } from "@/components/task-selection";
 import { useTasks } from "@/components/use-tasks";
 import type { Task } from "@/lib/task-schema";
@@ -121,12 +121,16 @@ export function TaskApp() {
               </button>
             </div>
           </div>
-          <TaskList
-            tasks={tasks}
-            onUpdate={actions.updateTask}
-            onMove={actions.moveTask}
-            onRequestRemove={(task) => setTasksToDelete([task])}
-          />
+          <ul className="task-list">
+            {tasks.map((task) => (
+              <TaskItem
+                key={task.id}
+                task={task}
+                onUpdate={actions.updateTask}
+                onRequestRemove={() => setTasksToDelete([task])}
+              />
+            ))}
+          </ul>
         </>
       )}
 

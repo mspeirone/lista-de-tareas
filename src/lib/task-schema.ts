@@ -17,10 +17,6 @@ const statusSchema = z.enum(
   'El estado debe ser "pending" o "completed".',
 );
 
-/** Lugar en la lista, desde 0. Un valor mayor que el último lugar mueve la tarea al final. */
-const positionMessage = "La posición debe ser un número entero mayor o igual que 0.";
-const positionSchema = z.int(positionMessage).min(0, positionMessage);
-
 export const taskSchema = z.object({
   id: z.uuid(),
   title: titleSchema,
@@ -34,15 +30,11 @@ export const createTaskSchema = z.strictObject(
 
 export const updateTaskSchema = z
   .strictObject(
-    {
-      title: titleSchema.optional(),
-      status: statusSchema.optional(),
-      position: positionSchema.optional(),
-    },
-    "El cuerpo debe ser un objeto que solo contenga title, status o position.",
+    { title: titleSchema.optional(), status: statusSchema.optional() },
+    "El cuerpo debe ser un objeto que solo contenga title, status o ambos.",
   )
-  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
-    message: "Se debe enviar al menos un campo: title, status o position.",
+  .refine((changes) => changes.title !== undefined || changes.status !== undefined, {
+    message: "Se debe enviar al menos un campo: title o status.",
   });
 
 export const errorSchema = z.object({

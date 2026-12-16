@@ -31,18 +31,6 @@ try {
     (data) => data?.title === "Título editado");
   await step("completar", "PATCH", path, { status: "completed" }, 200,
     (data) => data?.status === "completed" && data?.title === "Título editado");
-
-  // Con dos tareas propias, el orden se comprueba aunque la lista estuviera vacía o tenga otras.
-  const other = await step("crear otra", "POST", "/api/tasks", { title: "Prueba de orden" }, 201);
-  const otherPath = `/api/tasks/${other?.id}`;
-  await step("mover al principio", "PATCH", otherPath, { position: 0 }, 200,
-    (data) => data?.id === other?.id);
-  await step("confirmar orden", "GET", "/api/tasks", undefined, 200, (data) => {
-    const ids = Array.isArray(data) ? data.map(({ id }) => id) : [];
-    return ids.includes(other?.id) && ids.indexOf(other?.id) < ids.indexOf(task?.id);
-  });
-  await step("borrar la otra", "DELETE", otherPath, undefined, 204);
-
   await step("rechazar título vacío", "POST", "/api/tasks", { title: " " }, 400);
   await step("borrar", "DELETE", path, undefined, 204);
   await step("confirmar borrado", "DELETE", path, undefined, 404);

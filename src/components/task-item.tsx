@@ -1,27 +1,16 @@
 "use client";
 
-import { useRef, useState, type ComponentProps, type CSSProperties, type FormEvent } from "react";
-import { EditIcon, GripIcon, TrashIcon } from "@/components/icons";
+import { useRef, useState, type FormEvent } from "react";
+import { EditIcon, TrashIcon } from "@/components/icons";
 import { TITLE_MAX_LENGTH, type Task, type UpdateTask } from "@/lib/task-schema";
 
 type Props = {
   task: Task;
   onUpdate: (id: string, changes: UpdateTask) => Promise<boolean>;
   onRequestRemove: () => void;
-  /** Desplazamiento de la fila mientras se reordena la lista. */
-  style?: CSSProperties;
-  isDragging: boolean;
-  handleProps: ComponentProps<"button">;
 };
 
-export function TaskItem({
-  task,
-  onUpdate,
-  onRequestRemove,
-  style,
-  isDragging,
-  handleProps,
-}: Props) {
+export function TaskItem({ task, onUpdate, onRequestRemove }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -52,7 +41,7 @@ export function TaskItem({
 
   if (isEditing) {
     return (
-      <li className="task" style={style}>
+      <li className="task">
         <form className="task-editor" onSubmit={handleEditSubmit}>
           <input
             className="text-input"
@@ -84,21 +73,7 @@ export function TaskItem({
   }
 
   return (
-    <li
-      className={isDragging ? "task task-row is-dragging" : "task task-row"}
-      style={style}
-      aria-busy={saving}
-    >
-      <button
-        className="drag-handle"
-        type="button"
-        title="Mover"
-        aria-label={`Mover: ${task.title}`}
-        aria-describedby="reorder-help"
-        {...handleProps}
-      >
-        <GripIcon />
-      </button>
+    <li className="task task-row" aria-busy={saving}>
       <label className="task-label">
         <input
           type="checkbox"
