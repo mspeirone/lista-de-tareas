@@ -23,6 +23,7 @@ La aplicación queda en <http://localhost:3000> y la documentación en <http://l
 |---|---|
 | `npm run check` | Ejecuta lint, tipos, pruebas y build |
 | `npm test` | Ejecuta las pruebas de la API |
+| `npm run test:ui` | Prueba la interfaz en un navegador, sobre el último build |
 | `npm run smoke` | Recorre el flujo completo contra un servidor en ejecución |
 | `npm run build` y `npm start` | Genera y ejecuta la versión de producción |
 
@@ -92,6 +93,7 @@ src/
     openapi.ts            Descripción de las rutas
     api-client.ts         Acceso a la API desde la interfaz
 tests/api.test.ts         Pruebas de la API
+tests/ui.e2e.ts           Pruebas de la interfaz
 scripts/smoke.mjs         Prueba del flujo completo
 .github/workflows/        Verificación automática
 ```
@@ -102,7 +104,7 @@ Todo cambio llega a `main` mediante un pull request:
 
 | Momento | Control | Si falla |
 |---|---|---|
-| Pull request | GitHub Actions ejecuta `npm run check` y después `npm run smoke` contra la versión de producción | No se puede integrar |
+| Pull request | GitHub Actions ejecuta `npm run check` y después, contra la versión de producción, `npm run smoke` y `npm run test:ui` | No se puede integrar |
 | Integración en `main` | La misma verificación, sobre el commit integrado | Vercel no asigna el dominio de producción a la versión nueva |
 
 Además de la API, `npm run check` controla dos reglas del proyecto:
@@ -110,7 +112,7 @@ Además de la API, `npm run check` controla dos reglas del proyecto:
 - La interfaz accede a la API solo mediante `api-client.ts` (lint).
 - Las rutas y los métodos documentados en OpenAPI coinciden con los implementados (pruebas).
 
-La interfaz no tiene pruebas automáticas.
+Las pruebas de interfaz cubren el flujo completo de una tarea, el foco del teclado después de borrar y el aviso ante un `404`. Para ejecutarlas en local, la primera vez hay que instalar el navegador con `npx playwright install chromium` y generar la versión de producción con `npm run build`.
 
 ## Decisiones técnicas
 
