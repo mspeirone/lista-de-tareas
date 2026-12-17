@@ -19,3 +19,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Recorrer el flujo contra la versión de producción
+        run: |
+          npm start &
+          curl --silent --show-error --fail --output /dev/null \
+            --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3000/api/tasks
+          npm run smoke

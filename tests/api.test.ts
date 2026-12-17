@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DELETE, PATCH } from "@/app/api/tasks/[id]/route";
 import { GET, POST } from "@/app/api/tasks/route";
@@ -23,6 +25,27 @@ async function createTask(title = "Preparar la demo"): Promise<Task> {
 
 async function listTasks(): Promise<Task[]> {
   return GET().json();
+}
+
+const API_DIR = fileURLToPath(new URL("../src/app/api", import.meta.url));
+const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
+/** Lee los métodos que exporta cada route.ts, salvo el que publica el propio documento. */
+async function listImplementedOperations(): Promise<string[]> {
+  const files = readdirSync(API_DIR, { recursive: true, encoding: "utf8" })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => file.endsWith("/route.ts") && file !== "openapi.json/route.ts");
+
+  const operations = await Promise.all(
+    files.map(async (file) => {
+      const handlers: object = await import(`${API_DIR}/${file}`);
+      const path = file.replace(/\/route\.ts$/, "").replace(/\[(\w+)\]/g, "{$1}");
+      return HTTP_METHODS.filter((method) => method in handlers).map(
+        (method) => `${method} /api/${path}`,
+      );
+    }),
+  );
+  return operations.flat();
 }
 
 beforeEach(() => taskStore.clear());
@@ -124,16 +147,14 @@ describe("DELETE /api/tasks/{id}", () => {
 });
 
 describe("OpenAPI", () => {
-  it("documenta exactamente las rutas del contrato", () => {
-    const operations = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
+  it("documenta exactamente las rutas y métodos implementados", async () => {
+    const documented = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
       Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`),
     );
-    expect(operations).toEqual([
-      "GET /api/tasks",
-      "POST /api/tasks",
-      "PATCH /api/tasks/{id}",
-      "DELETE /api/tasks/{id}",
-    ]);
+    const implemented = await listImplementedOperations();
+
+    expect(implemented).toContain("GET /api/tasks");
+    expect(documented.sort()).toEqual(implemented.sort());
   });
 
   it("publica las mismas reglas que valida la API", () => {
