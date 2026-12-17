@@ -96,6 +96,22 @@ scripts/smoke.mjs         Prueba del flujo completo
 .github/workflows/        Verificación automática
 ```
 
+## Verificación y publicación
+
+Todo cambio llega a `main` mediante un pull request:
+
+| Momento | Control | Si falla |
+|---|---|---|
+| Pull request | GitHub Actions ejecuta `npm run check` y después `npm run smoke` contra la versión de producción | No se puede integrar |
+| Integración en `main` | La misma verificación, sobre el commit integrado | Vercel no asigna el dominio de producción a la versión nueva |
+
+Además de la API, `npm run check` controla dos reglas del proyecto:
+
+- La interfaz accede a la API solo mediante `api-client.ts` (lint).
+- Las rutas y los métodos documentados en OpenAPI coinciden con los implementados (pruebas).
+
+La interfaz no tiene pruebas automáticas.
+
 ## Decisiones técnicas
 
 | Decisión | Motivo | Costo |
@@ -122,6 +138,7 @@ Para un uso real, el primer paso sería reemplazar `task-store.ts` por una base 
 2. En Vercel, elegir **Add New > Project** e importar el repositorio. No requiere variables de entorno ni cambios de configuración.
 3. Abrir la URL de producción en una ventana de incógnito y verificar `/` y `/docs`.
 4. Ejecutar `npm run smoke -- URL`.
+5. Para que la verificación bloquee los cambios, exigir pull request y el control `check` en un ruleset de GitHub para `main`, y agregar `check` en **Deployment Checks** de Vercel.
 
 ## Uso de IA
 
