@@ -48,7 +48,7 @@ export function useTasks() {
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
-        // La memoria se reinició, respondió otra instancia o alguien borró la tarea.
+        // Alguien borró la tarea desde otra pantalla.
         await load();
         setErrorMessage("Una tarea ya no estaba en el servidor. La lista se actualizó.");
       } else {

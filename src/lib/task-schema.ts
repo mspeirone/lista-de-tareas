@@ -12,7 +12,7 @@ const titleSchema = z
   .min(1, "El título es obligatorio.")
   .max(TITLE_MAX_LENGTH, `El título admite hasta ${TITLE_MAX_LENGTH} caracteres.`);
 
-const statusSchema = z.enum(
+export const statusSchema = z.enum(
   ["pending", "completed"],
   'El estado debe ser "pending" o "completed".',
 );

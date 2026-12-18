@@ -24,7 +24,7 @@ async function createTask(title = "Preparar la demo"): Promise<Task> {
 }
 
 async function listTasks(): Promise<Task[]> {
-  return GET().json();
+  return (await GET()).json();
 }
 
 const API_DIR = fileURLToPath(new URL("../src/app/api", import.meta.url));
@@ -48,7 +48,9 @@ async function listImplementedOperations(): Promise<string[]> {
   return operations.flat();
 }
 
-beforeEach(() => taskStore.clear());
+beforeEach(async () => {
+  await taskStore.clear();
+});
 
 describe("GET /api/tasks", () => {
   it("devuelve una lista vacía al iniciar", async () => {

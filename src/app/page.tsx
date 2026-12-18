@@ -6,7 +6,7 @@ export default function HomePage() {
     <main className="page">
       <TaskApp />
       <footer className="page-footer">
-        <p>Las tareas se guardan en la memoria del servidor y pueden perderse si se reinicia.</p>
+        <p>Las tareas se guardan en una base de datos y se conservan entre visitas.</p>
         <Link href="/docs">Documentación de la API</Link>
       </footer>
     </main>
