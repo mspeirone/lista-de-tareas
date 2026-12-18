@@ -1,12 +1,15 @@
 :root {
-  --background: #e9eef0;
+  /* Paleta de cortassa.com.ar. El gris de texto es más oscuro que el del sitio
+     (#7e7e7e) para llegar al contraste mínimo de 4,5:1. */
+  --background: #edf1f0;
   --surface: #ffffff;
-  --text: #14242b;
-  --text-muted: #556870;
-  --line: #d5dee1;
-  --control-border: #7c8f97;
-  --accent: #0b5f59;
-  --accent-strong: #084844;
+  --text: #000000;
+  --text-muted: #666666;
+  --line: #dddddd;
+  --control-border: #7e7e7e;
+  --accent: #4e7661;
+  --accent-strong: #4b5c54;
+  --radius: 3px;
   --danger: #a3263b;
   --danger-strong: #7f1b2c;
   --danger-surface: #fbecee;
@@ -21,7 +24,8 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--text);
-  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  font-family: var(--font-urbanist), system-ui, sans-serif;
+  font-weight: 500;
   line-height: 1.5;
 }
 
@@ -60,11 +64,16 @@ a {
 .panel {
   padding: 1.25rem 1rem;
   background: var(--surface);
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
 }
 
 .panel-header {
   margin-bottom: 1rem;
+}
+
+h1,
+h2 {
+  font-weight: 600;
 }
 
 h1 {
@@ -102,7 +111,7 @@ h2 {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--control-border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
   /* Con menos de 16px, iOS amplía la página al enfocar el campo. */
@@ -118,7 +127,7 @@ h2 {
   min-height: 2.75rem;
   padding: 0.5rem 1.25rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -132,6 +141,14 @@ h2 {
 .button-primary {
   background: var(--accent);
   color: #ffffff;
+}
+
+/* Como en el menú del sitio: mayúsculas con espaciado. */
+.button-primary,
+.button-danger-solid {
+  font-size: 0.875rem;
+  letter-spacing: 0.0875rem;
+  text-transform: uppercase;
 }
 
 .button-primary:hover:not(:disabled) {
@@ -309,13 +326,13 @@ h2 {
   width: min(26rem, calc(100% - 2rem));
   padding: 1.5rem;
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
 }
 
 .dialog::backdrop {
-  background: rgb(20 36 43 / 55%);
+  background: rgb(0 0 0 / 55%);
 }
 
 .dialog p {
@@ -346,7 +363,7 @@ h2 {
   gap: 0.5rem;
   margin-top: 0.75rem;
   padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--danger-surface);
   color: var(--danger);
 }
