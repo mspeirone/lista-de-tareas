@@ -6,7 +6,7 @@ const PORT = 3100;
 export default defineConfig({
   testDir: "tests",
   testMatch: "*.e2e.ts",
-  // Todas las pruebas comparten la lista en memoria del servidor.
+  // Todas las pruebas comparten la lista del servidor.
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
@@ -15,5 +15,7 @@ export default defineConfig({
     command: `npm start -- -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
+    // Base en memoria: cada ejecución empieza con la lista vacía.
+    env: { TURSO_DATABASE_URL: ":memory:" },
   },
 });

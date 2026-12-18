@@ -35,7 +35,7 @@ const badRequest = {
 
 const notFound = {
   description:
-    "La tarea no existe en la instancia que atendió el pedido. También ocurre si la memoria se reinició.",
+    "La tarea no existe: el identificador es incorrecto o la tarea ya fue borrada.",
   content: json(ref("Error"), {
     error: { code: "TASK_NOT_FOUND", message: "La tarea no existe en el servidor." },
   }),
@@ -47,7 +47,7 @@ export const openApiDocument = {
     title: "API de lista de tareas",
     version: "1.0.0",
     description:
-      "Las tareas se guardan en la memoria del servidor: no se comparten entre instancias y se pierden al reiniciarlas.",
+      "Las tareas se guardan en una base de datos compartida: persisten entre reinicios y todas las instancias ven la misma lista.",
   },
   servers: [{ url: "/" }],
   tags: [{ name: "Tareas" }],

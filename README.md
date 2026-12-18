@@ -27,11 +27,17 @@ La aplicación queda en <http://localhost:3000> y la documentación en <http://l
 | `npm run smoke` | Recorre el flujo completo contra un servidor en ejecución |
 | `npm run build` y `npm start` | Genera y ejecuta la versión de producción |
 
-## Probar el flujo si Vercel pierde el estado
+## Persistencia
 
-Las tareas viven en la memoria de una instancia. Vercel puede crear otra instancia o reiniciarla, y entonces la lista aparece vacía o una tarea existente responde 404. Es la consecuencia esperada de no usar una base de datos.
+Las tareas se guardan en una base libSQL, compatible con SQLite:
 
-En local hay un solo proceso, por lo que el flujo es estable:
+| Entorno | Base | Configuración |
+|---|---|---|
+| Vercel | Turso, compartida por todas las instancias | `TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN` |
+| Local y CI | Archivo `tasks.db` en la raíz del proyecto | Ninguna |
+| Pruebas | Base en memoria, vacía en cada ejecución | La definen `vitest.config.mts` y `playwright.config.ts` |
+
+La tabla se crea en el primer pedido. Para probar en local:
 
 ```bash
 npm ci
@@ -45,7 +51,7 @@ En otra terminal:
 npm run smoke
 ```
 
-El script crea, lista, edita, completa y borra una tarea, y verifica dos errores esperados. Para probar a mano, abrir <http://localhost:3000>, crear algunas tareas y recargar la página: deben seguir allí. Al detener y volver a iniciar el servidor, la lista queda vacía.
+El script crea, lista, edita, completa y borra una tarea, y verifica dos errores esperados. Al detener y volver a iniciar el servidor, las tareas siguen ahí. Para empezar con la lista vacía, borrar `tasks.db`.
 
 El mismo script sirve contra el despliegue: `npm run smoke -- https://lista-de-tareas-jade.vercel.app`.
 
@@ -88,7 +94,7 @@ src/
     delete-dialog.tsx     Confirmación de borrado
   lib/
     task-schema.ts        Contrato: reglas, tipos y esquemas
-    task-store.ts         Almacenamiento en memoria
+    task-store.ts         Almacenamiento en libSQL (Turso)
     http.ts               Validación del cuerpo y respuestas de error
     openapi.ts            Descripción de las rutas
     api-client.ts         Acceso a la API desde la interfaz
@@ -120,9 +126,9 @@ Las pruebas de interfaz cubren el flujo completo de una tarea, el foco del tecla
 |---|---|---|
 | **Frontend y API en un solo proyecto Next.js** | Un despliegue y un origen, sin configurar CORS | Se publican y escalan juntos |
 | **Contrato único con Zod** (`task-schema.ts`) | TypeScript no controla los datos que llegan a la API; Zod los valida en cada pedido. De la misma definición salen la validación, los tipos y los esquemas de OpenAPI, para que no se contradigan | Una dependencia más. Solo para validar dos campos, alcanzaba con código propio |
-| **Lista en memoria, guardada en `globalThis`** (`task-store.ts`) | Es un objeto global del proceso. Con una variable común, la lista se vaciaría cada vez que Next.js recarga ese archivo en desarrollo | Es estado global, por lo que solo ese archivo accede a él. No es persistencia: se pierde al reiniciar y no se comparte entre instancias |
+| **Base libSQL: Turso en Vercel, archivo local en desarrollo** (`task-store.ts`) | Un archivo SQLite no sirve en Vercel: el disco es de solo lectura, salvo `/tmp`, que es propio de cada instancia y se borra. Turso es un servicio compatible con SQLite que comparten todas las instancias, y el mismo cliente usa un archivo o la memoria sin red | Una dependencia y un servicio externo con credenciales. Cada pedido consulta la base por la red |
 | **La pantalla cambia cuando el servidor confirma** (`use-tasks.ts`) | Si el cambio se mostrara de inmediato, una tarea podría verse completada aunque ya no existiera en el servidor, y habría que revertirlo. Al esperar la respuesta, solo se muestran operaciones realizadas | Con una conexión lenta, el cambio tarda más en verse |
-| **Ante un `404`, se avisa y se recarga la lista** | Hace visible la pérdida de estado y sincroniza la pantalla | Un pedido adicional |
+| **Ante un `404`, se avisa y se recarga la lista** | Si otra persona borró la tarea, lo hace visible y sincroniza la pantalla | Un pedido adicional |
 | **Campos desconocidos rechazados con `400`** | Un error de tipeo no pasa inadvertido | El cliente debe enviar solo lo documentado |
 | **CSS propio, sin framework** (`globals.css`) | Son pocas pantallas; un framework agregaba configuración sin simplificar mucho | Las clases son globales. Si el proyecto creciera, convendría CSS Modules, Tailwind o una biblioteca de componentes |
 
@@ -132,15 +138,17 @@ Las pruebas de interfaz cubren el flujo completo de una tarea, el foco del tecla
 - No hay autenticación, límite de pedidos ni paginación.
 - Si dos personas editan la misma tarea, queda el último cambio.
 
-Para un uso real, el primer paso sería reemplazar `task-store.ts` por una base de datos y después agregar autenticación de usuarios. El contrato de la API no debería cambiar.
+Para un uso real, el paso siguiente sería agregar autenticación de usuarios. Al pasar a una base de datos el contrato de la API no cambió.
 
 ## Desplegar en Vercel
 
 1. Subir el repositorio a GitHub.
-2. En Vercel, elegir **Add New > Project** e importar el repositorio. No requiere variables de entorno ni cambios de configuración.
-3. Abrir la URL de producción en una ventana de incógnito y verificar `/` y `/docs`.
-4. Ejecutar `npm run smoke -- URL`.
-5. Para que la verificación bloquee los cambios, exigir pull request y el control `check` en un ruleset de GitHub para `main`, y agregar `check` en **Deployment Checks** de Vercel.
+2. En Vercel, elegir **Add New > Project** e importar el repositorio.
+3. En **Storage** (Marketplace), crear una base de Turso y conectarla al proyecto. La integración define `TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN`. Sin esas variables, la API responde `500`.
+4. Volver a desplegar para que la versión tome las variables.
+5. Abrir la URL de producción en una ventana de incógnito y verificar `/` y `/docs`.
+6. Ejecutar `npm run smoke -- URL`.
+7. Para que la verificación bloquee los cambios, exigir pull request y el control `check` en un ruleset de GitHub para `main`, y agregar `check` en **Deployment Checks** de Vercel.
 
 ## Uso de IA
 

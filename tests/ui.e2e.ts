@@ -45,7 +45,7 @@ test("conserva el foco del teclado después de borrar", async ({ page }) => {
 test("avisa y recarga la lista si la tarea ya no está en el servidor", async ({ page }) => {
   await createTask(page, "Tarea perdida");
 
-  // Se borra por fuera de la pantalla, como si la memoria se hubiera reiniciado.
+  // Se borra por fuera de la pantalla, como si otra persona la hubiera borrado.
   const tasks: { id: string; title: string }[] = await (await page.request.get("/api/tasks")).json();
   const lost = tasks.find(({ title }) => title === "Tarea perdida");
   expect((await page.request.delete(`/api/tasks/${lost?.id}`)).status()).toBe(204);
