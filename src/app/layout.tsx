@@ -18,9 +18,17 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#edf1f0" };
 
+// Aplica el tema oscuro, si se eligió, antes de pintar, para que no aparezca
+// primero el claro. Debe coincidir con THEME_STORAGE_KEY de theme-toggle.tsx.
+const themeScript = `(function(){try{if(localStorage.getItem("theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}})()`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-AR" className={urbanist.variable}>
+    // El script cambia data-theme antes de que React hidrate.
+    <html lang="es-AR" className={urbanist.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

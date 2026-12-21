@@ -54,3 +54,32 @@ test("avisa y recarga la lista si la tarea ya no está en el servidor", async ({
   await expect(page.getByText("Una tarea ya no estaba en el servidor.")).toBeVisible();
   await expect(taskRow(page, "Tarea perdida")).toHaveCount(0);
 });
+
+test("aplica el tema elegido y lo conserva al recargar", async ({ page }) => {
+  const html = page.locator("html");
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+  // El claro es el predeterminado, aunque el sistema use el oscuro.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
+  await expect(html).not.toHaveAttribute("data-theme");
+  expect(await background()).toBe("rgb(237, 241, 240)");
+
+  await page.getByRole("radio", { name: "Oscuro" }).check();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  expect(await background()).toBe("rgb(18, 24, 22)");
+
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("radio", { name: "Oscuro" })).toBeChecked();
+
+  // La documentación queda clara aunque el tema sea oscuro.
+  await page.getByRole("link", { name: "Documentación de la API" }).click();
+  await expect(page.locator(".docs")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+  await page.goBack();
+  await page.getByRole("radio", { name: "Claro" }).check();
+  await expect(html).not.toHaveAttribute("data-theme");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
+});
