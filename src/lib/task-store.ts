@@ -1,5 +1,6 @@
 import { createClient, type Client } from "@libsql/client";
-import { statusSchema, taskSchema, type CreateTask, type Task, type UpdateTask } from "@/lib/task-schema";
+import { migrate, NOW_SQL } from "@/lib/migrations";
+import { taskSchema, type CreateTask, type Task, type UpdateTask } from "@/lib/task-schema";
 
 /**
  * Almacenamiento en una base libSQL (compatible con SQLite).
@@ -10,32 +11,10 @@ import { statusSchema, taskSchema, type CreateTask, type Task, type UpdateTask }
  * lectura y cada instancia tendría su propia copia.
  *
  * El cliente se crea en el primer pedido, no al importar el archivo, para que
- * el build no abra la base.
+ * el build no abra la base. En ese pedido se aplican las migraciones
+ * pendientes (migrations.ts).
  */
 const LOCAL_DATABASE_URL = "file:tasks.db";
-
-const STATUS_VALUES = statusSchema.options.map((status) => `'${status}'`).join(", ");
-
-// position define el orden de la lista. Una tarea nueva va al final.
-const CREATE_TABLE = `
-  CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN (${STATUS_VALUES})),
-    position INTEGER
-  )`;
-
-/**
- * Las bases creadas antes del reordenamiento no tienen la columna position.
- * Se agrega y se completa con rowid, que conserva el orden de creación.
- */
-async function migrate(db: Client) {
-  const { rows } = await db.execute("PRAGMA table_info(tasks)");
-  if (!rows.some((column) => column.name === "position")) {
-    await db.execute("ALTER TABLE tasks ADD COLUMN position INTEGER");
-  }
-  await db.execute("UPDATE tasks SET position = rowid WHERE position IS NULL");
-}
 
 export type ReorderResult = { ok: true; tasks: Task[] } | { ok: false };
 
@@ -46,6 +25,8 @@ const globalStore = globalThis as typeof globalThis & {
 function openDatabase(): Promise<Client> {
   // Se guarda en globalThis por el mismo motivo que antes la lista: que la
   // recarga de este archivo en desarrollo no abra una conexión nueva.
+  // Si la apertura falla (por ejemplo, un corte de red), se descarta la promesa
+  // para que el pedido siguiente vuelva a intentar en lugar de fallar siempre.
   return (globalStore.__taskDb ??= (async () => {
     const url = process.env.TURSO_DATABASE_URL;
     if (!url && process.env.VERCEL) {
@@ -56,16 +37,23 @@ function openDatabase(): Promise<Client> {
       url: url ?? LOCAL_DATABASE_URL,
       authToken: process.env.TURSO_AUTH_TOKEN,
     });
-    await client.execute(CREATE_TABLE);
-    await migrate(client);
+    try {
+      await migrate(client);
+    } catch (error) {
+      client.close();
+      throw error;
+    }
     return client;
-  })());
+  })().catch((error: unknown) => {
+    globalStore.__taskDb = undefined;
+    throw error;
+  }));
 }
 
 export const taskStore = {
   async list(): Promise<Task[]> {
     const db = await openDatabase();
-    const { rows } = await db.execute("SELECT id, title, status FROM tasks ORDER BY position, rowid");
+    const { rows } = await db.execute("SELECT id, title, status FROM tasks ORDER BY position");
     return rows.map((row) => taskSchema.parse(row));
   },
 
@@ -84,7 +72,9 @@ export const taskStore = {
     const db = await openDatabase();
     const { rows } = await db.execute({
       sql: `UPDATE tasks
-            SET title = COALESCE(?, title), status = COALESCE(?, status)
+            SET title = COALESCE(?, title),
+                status = COALESCE(?, status),
+                updated_at = ${NOW_SQL}
             WHERE id = ?
             RETURNING id, title, status`,
       args: [changes.title ?? null, changes.status ?? null, id],
