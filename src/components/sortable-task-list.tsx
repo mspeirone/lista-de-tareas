@@ -7,7 +7,12 @@ import { useDragReorder } from "@/components/use-drag-reorder";
 import type { Task, UpdateTask } from "@/lib/task-schema";
 
 type Props = {
+  /** Tareas que se muestran: la lista entera o una página. */
   tasks: Task[];
+  /** Posición de la primera tarea mostrada dentro de la lista entera, desde 0. */
+  offset: number;
+  /** Cantidad de tareas de la lista entera. */
+  total: number;
   onReorder: (ids: string[]) => Promise<boolean>;
   onUpdate: (id: string, changes: UpdateTask) => Promise<boolean>;
   onRequestRemove: (task: Task) => void;
@@ -15,8 +20,18 @@ type Props = {
 
 const MOVE_KEYS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 };
 
-/** Lista de tareas que se ordena arrastrando las filas o con las flechas sobre el asa. */
-export function SortableTaskList({ tasks, onReorder, onUpdate, onRequestRemove }: Props) {
+/**
+ * Lista de tareas que se ordena arrastrando las filas o con las flechas sobre el asa.
+ * Con paginación, el orden cambia solo dentro de la página mostrada.
+ */
+export function SortableTaskList({
+  tasks,
+  offset,
+  total,
+  onReorder,
+  onUpdate,
+  onRequestRemove,
+}: Props) {
   const helpId = useId();
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const [announcement, setAnnouncement] = useState("");
@@ -27,7 +42,7 @@ export function SortableTaskList({ tasks, onReorder, onUpdate, onRequestRemove }
     const moved = tasks.find((task) => task.id === movedId);
     if (saved && moved) {
       setAnnouncement(
-        `«${moved.title}» quedó en la posición ${ids.indexOf(movedId) + 1} de ${ids.length}.`,
+        `«${moved.title}» quedó en la posición ${offset + ids.indexOf(movedId) + 1} de ${total}.`,
       );
     }
     return saved;

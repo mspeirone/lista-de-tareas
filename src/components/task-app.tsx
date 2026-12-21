@@ -3,10 +3,14 @@
 import { useRef, useState } from "react";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { NewTaskForm } from "@/components/new-task-form";
+import { PAGE_SIZES, Pagination, type PageSize } from "@/components/pagination";
 import { SortableTaskList } from "@/components/sortable-task-list";
 import { SelectionList, SelectionToolbar } from "@/components/task-selection";
 import { useTasks } from "@/components/use-tasks";
 import type { Task } from "@/lib/task-schema";
+
+/** Con más tareas que la menor cantidad por página, se muestran los controles de paginación. */
+const MIN_PAGE_SIZE = Math.min(...PAGE_SIZES.filter((size) => size !== "all"));
 
 function summary(tasks: Task[]) {
   const completed = tasks.filter((task) => task.status === "completed").length;
@@ -36,15 +40,50 @@ export function TaskApp() {
   const isReady = loadState === "ready";
   const selected = tasks.filter((task) => selectedIds?.has(task.id));
 
+  const [requestedPage, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(MIN_PAGE_SIZE);
+  const size = pageSize === "all" ? Math.max(tasks.length, 1) : pageSize;
+  const pageCount = Math.max(1, Math.ceil(tasks.length / size));
+  // Si se borran las últimas tareas, la página pedida puede dejar de existir.
+  const page = Math.min(requestedPage, pageCount);
+  const pageStart = (page - 1) * size;
+  const pageTasks = tasks.slice(pageStart, pageStart + size);
+  const allPageSelected = pageTasks.every((task) => selectedIds?.has(task.id));
+
+  async function createTask(title: string) {
+    const created = await actions.createTask(title);
+    // La tarea nueva queda al final: se muestra la página donde quedó.
+    if (created && pageSize !== "all") setPage(Math.ceil((tasks.length + 1) / pageSize));
+    return created;
+  }
+
+  /** Al cambiar la cantidad, se muestra la página que contiene la primera tarea visible. */
+  function changePageSize(next: PageSize) {
+    setPageSize(next);
+    setPage(next === "all" ? 1 : Math.floor(pageStart / next) + 1);
+  }
+
+  /** Reemplaza el orden de la página dentro del orden completo, que es lo que guarda la API. */
+  function reorderPage(pageIds: string[]) {
+    const ids = tasks.map((task) => task.id);
+    ids.splice(pageStart, pageTasks.length, ...pageIds);
+    return actions.reorderTasks(ids);
+  }
+
   function toggleSelected(id: string) {
     const next = new Set(selectedIds);
     if (!next.delete(id)) next.add(id);
     setSelectedIds(next);
   }
 
-  function toggleAll() {
-    const allSelected = selected.length === tasks.length;
-    setSelectedIds(new Set(allSelected ? [] : tasks.map((task) => task.id)));
+  /** «Todas» y «Ninguna» actúan solo sobre las tareas de la página mostrada. */
+  function togglePage() {
+    const next = new Set(selectedIds);
+    for (const task of pageTasks) {
+      if (allPageSelected) next.delete(task.id);
+      else next.add(task.id);
+    }
+    setSelectedIds(next);
   }
 
   function cancelSelection() {
@@ -74,7 +113,7 @@ export function TaskApp() {
         </h1>
       </header>
 
-      <NewTaskForm disabled={!isReady} onCreate={actions.createTask} />
+      <NewTaskForm disabled={!isReady} onCreate={createTask} />
 
       {errorMessage && (
         <div className="notice" role="alert">
@@ -122,8 +161,11 @@ export function TaskApp() {
             </div>
           </div>
           <SortableTaskList
-            tasks={tasks}
-            onReorder={actions.reorderTasks}
+            key={page}
+            tasks={pageTasks}
+            offset={pageStart}
+            total={tasks.length}
+            onReorder={reorderPage}
             onUpdate={actions.updateTask}
             onRequestRemove={(task) => setTasksToDelete([task])}
           />
@@ -134,13 +176,23 @@ export function TaskApp() {
         <>
           <SelectionToolbar
             selectedCount={selected.length}
-            total={tasks.length}
-            onToggleAll={toggleAll}
+            allSelected={allPageSelected}
+            onToggleAll={togglePage}
             onCancel={cancelSelection}
             onRequestRemove={() => setTasksToDelete(selected)}
           />
-          <SelectionList tasks={tasks} selectedIds={selectedIds} onToggle={toggleSelected} />
+          <SelectionList tasks={pageTasks} selectedIds={selectedIds} onToggle={toggleSelected} />
         </>
+      )}
+
+      {isReady && tasks.length > MIN_PAGE_SIZE && (
+        <Pagination
+          page={page}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={changePageSize}
+        />
       )}
 
       {tasksToDelete.length > 0 && (
