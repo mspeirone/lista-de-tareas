@@ -16,6 +16,8 @@
   --danger: light-dark(#a3263b, #f08a9a);
   --danger-strong: light-dark(#7f1b2c, #f5a8b4);
   --danger-surface: light-dark(#fbecee, #3a1b21);
+  /* Sombra de la fila que se arrastra. */
+  --shadow: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55));
   /* El tema claro es el predeterminado. */
   color-scheme: light;
 }
@@ -385,6 +387,41 @@ h2 {
 
 .task-editor .task-actions {
   margin: 0.25rem 0 0 -0.75rem;
+}
+
+/* Reordenamiento. El asa es el punto de arrastre en pantallas táctiles: ahí el
+   navegador no desplaza la página. Con el mouse, también se arrastra la fila. */
+
+.drag-handle {
+  flex: none;
+  margin-left: -0.75rem;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.drag-handle[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.task.is-dragging {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 0.25rem 1rem var(--shadow);
+  /* En el tema oscuro la sombra casi no se ve: el borde separa la fila del panel. */
+  outline: 1px solid var(--line);
+}
+
+.is-reordering,
+.is-reordering * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.task-list[aria-busy="true"] {
+  cursor: progress;
 }
 
 /* Confirmación de borrado */

@@ -1,0 +1,107 @@
+"use client";
+
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { GripIcon } from "@/components/icons";
+import { TaskItem } from "@/components/task-item";
+import { useDragReorder } from "@/components/use-drag-reorder";
+import type { Task, UpdateTask } from "@/lib/task-schema";
+
+type Props = {
+  tasks: Task[];
+  onReorder: (ids: string[]) => Promise<boolean>;
+  onUpdate: (id: string, changes: UpdateTask) => Promise<boolean>;
+  onRequestRemove: (task: Task) => void;
+};
+
+const MOVE_KEYS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 };
+
+/** Lista de tareas que se ordena arrastrando las filas o con las flechas sobre el asa. */
+export function SortableTaskList({ tasks, onReorder, onUpdate, onRequestRemove }: Props) {
+  const helpId = useId();
+  const handles = useRef(new Map<string, HTMLButtonElement>());
+  const [announcement, setAnnouncement] = useState("");
+  const isSortable = tasks.length > 1;
+
+  async function commit(ids: string[], movedId: string) {
+    const saved = await onReorder(ids);
+    const moved = tasks.find((task) => task.id === movedId);
+    if (saved && moved) {
+      setAnnouncement(
+        `«${moved.title}» quedó en la posición ${ids.indexOf(movedId) + 1} de ${ids.length}.`,
+      );
+    }
+    return saved;
+  }
+
+  const { order, draggingId, busy, registerRow, startDrag, moveBy } = useDragReorder({
+    ids: tasks.map((task) => task.id),
+    disabled: !isSortable,
+    onCommit: commit,
+  });
+
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const ordered = order.flatMap((id) => byId.get(id) ?? []);
+
+  async function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, id: string) {
+    const delta = MOVE_KEYS[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const saved = moveBy(id, delta);
+    if (!saved) return;
+    // Al moverse la fila, el navegador puede quitarle el foco al asa.
+    const refocus = () => requestAnimationFrame(() => handles.current.get(id)?.focus());
+    refocus();
+    await saved;
+    refocus();
+  }
+
+  return (
+    <>
+      {isSortable && (
+        <p id={helpId} className="visually-hidden">
+          Arrastre la fila para cambiar el orden, o use las flechas arriba y abajo.
+        </p>
+      )}
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
+      <ul className="task-list" aria-busy={busy && isSortable}>
+        {ordered.map((task) => (
+          <TaskItem
+            key={task.id}
+            task={task}
+            onUpdate={onUpdate}
+            onRequestRemove={() => onRequestRemove(task)}
+            sortable={
+              isSortable
+                ? {
+                    ref: registerRow(task.id),
+                    isDragging: draggingId === task.id,
+                    onPointerDown: (event) => startDrag(event, task.id, false),
+                    handle: (
+                      <button
+                        ref={(element) => {
+                          if (element) handles.current.set(task.id, element);
+                          else handles.current.delete(task.id);
+                        }}
+                        className="button button-link button-icon drag-handle"
+                        type="button"
+                        title="Mover"
+                        aria-label={`Mover: ${task.title}`}
+                        aria-describedby={helpId}
+                        aria-disabled={busy}
+                        onPointerDown={(event) => startDrag(event, task.id, true)}
+                        onKeyDown={(event) => void handleKeyDown(event, task.id)}
+                      >
+                        <GripIcon />
+                      </button>
+                    ),
+                  }
+                : undefined
+            }
+          />
+        ))}
+      </ul>
+    </>
+  );
+}

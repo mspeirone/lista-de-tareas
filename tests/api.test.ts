@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DELETE, PATCH } from "@/app/api/tasks/[id]/route";
+import { PUT } from "@/app/api/tasks/order/route";
 import { GET, POST } from "@/app/api/tasks/route";
 import { openApiDocument } from "@/lib/openapi";
 import { taskSchema, type Task } from "@/lib/task-schema";
@@ -148,6 +149,75 @@ describe("DELETE /api/tasks/{id}", () => {
   });
 });
 
+describe("PUT /api/tasks/order", () => {
+  const reorder = (body: unknown) => PUT(request("PUT", body));
+  const titles = async () => (await listTasks()).map((task) => task.title);
+
+  it("aplica el orden nuevo y lo devuelve", async () => {
+    const [first, second, third] = [
+      await createTask("Primera"),
+      await createTask("Segunda"),
+      await createTask("Tercera"),
+    ];
+    const response = await reorder({ ids: [third.id, first.id, second.id] });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([third, first, second]);
+    expect(await titles()).toEqual(["Tercera", "Primera", "Segunda"]);
+  });
+
+  it("agrega las tareas nuevas al final del orden elegido", async () => {
+    const first = await createTask("Primera");
+    const second = await createTask("Segunda");
+    await reorder({ ids: [second.id, first.id] });
+    await createTask("Tercera");
+
+    expect(await titles()).toEqual(["Segunda", "Primera", "Tercera"]);
+  });
+
+  it("conserva el orden al editar o completar una tarea", async () => {
+    const first = await createTask("Primera");
+    const second = await createTask("Segunda");
+    await reorder({ ids: [second.id, first.id] });
+    await PATCH(request("PATCH", { status: "completed" }), context(second.id));
+
+    expect(await titles()).toEqual(["Segunda", "Primera"]);
+  });
+
+  it.each([
+    ["sin ids", () => ({})],
+    ["ids que no es una lista", () => ({ ids: "uno" })],
+    ["un ID con formato inválido", () => ({ ids: ["uno"] })],
+    ["un ID repetido", (id: string) => ({ ids: [id, id] })],
+    ["campo desconocido", (id: string) => ({ ids: [id], order: "asc" })],
+  ])("rechaza: %s", async (_case, body) => {
+    const task = await createTask();
+    const response = await reorder(body(task.id));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rechaza un cuerpo que no es JSON", async () => {
+    const response = await PUT(request("PUT", "[orden"));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_JSON");
+  });
+
+  it.each([
+    ["falta una tarea", (ids: string[]) => ids.slice(1)],
+    ["incluye una tarea inexistente", (ids: string[]) => [...ids, UNKNOWN_ID]],
+    ["reemplaza una tarea por otra inexistente", (ids: string[]) => [UNKNOWN_ID, ...ids.slice(1)]],
+  ])("devuelve 409 y no cambia nada si %s", async (_case, change) => {
+    const tasks = [await createTask("Primera"), await createTask("Segunda")];
+    const response = await reorder({ ids: change(tasks.map((task) => task.id).reverse()) });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("ORDER_CONFLICT");
+    expect(await listTasks()).toEqual(tasks);
+  });
+});
+
 describe("OpenAPI", () => {
   it("documenta exactamente las rutas y métodos implementados", async () => {
     const documented = Object.entries(openApiDocument.paths).flatMap(([path, methods]) =>
@@ -160,7 +230,7 @@ describe("OpenAPI", () => {
   });
 
   it("publica las mismas reglas que valida la API", () => {
-    const { Task, CreateTask, UpdateTask } = openApiDocument.components.schemas;
+    const { Task, CreateTask, UpdateTask, ReorderTasks } = openApiDocument.components.schemas;
     expect(Task).toMatchObject({ required: ["id", "title", "status"] });
     expect(CreateTask).toMatchObject({
       required: ["title"],
@@ -170,6 +240,11 @@ describe("OpenAPI", () => {
     expect(UpdateTask).toMatchObject({
       minProperties: 1,
       properties: { status: { enum: ["pending", "completed"] } },
+    });
+    expect(ReorderTasks).toMatchObject({
+      required: ["ids"],
+      additionalProperties: false,
+      properties: { ids: { type: "array", uniqueItems: true, items: { format: "uuid" } } },
     });
   });
 });

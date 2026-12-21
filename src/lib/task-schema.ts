@@ -37,9 +37,20 @@ export const updateTaskSchema = z
     message: "Se debe enviar al menos un campo: title o status.",
   });
 
+export const reorderTasksSchema = z.strictObject(
+  {
+    ids: z
+      .array(z.uuid("Cada elemento de ids debe ser el ID de una tarea."), "ids debe ser una lista de IDs.")
+      .refine((ids) => new Set(ids).size === ids.length, "ids no puede repetir tareas.")
+      // JSON Schema no expresa el refine: OpenAPI publica la misma regla como uniqueItems.
+      .meta({ uniqueItems: true }),
+  },
+  "El cuerpo debe ser un objeto que solo contenga ids.",
+);
+
 export const errorSchema = z.object({
   error: z.object({
-    code: z.enum(["INVALID_JSON", "VALIDATION_ERROR", "TASK_NOT_FOUND"]),
+    code: z.enum(["INVALID_JSON", "VALIDATION_ERROR", "TASK_NOT_FOUND", "ORDER_CONFLICT"]),
     message: z.string(),
   }),
 });
@@ -47,4 +58,5 @@ export const errorSchema = z.object({
 export type Task = z.infer<typeof taskSchema>;
 export type CreateTask = z.infer<typeof createTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
+export type ReorderTasks = z.infer<typeof reorderTasksSchema>;
 export type ErrorBody = z.infer<typeof errorSchema>;

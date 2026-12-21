@@ -12,6 +12,14 @@ export function taskNotFound() {
   return errorResponse(404, "TASK_NOT_FOUND", "La tarea no existe en el servidor.");
 }
 
+export function orderConflict() {
+  return errorResponse(
+    409,
+    "ORDER_CONFLICT",
+    "La lista cambió en el servidor: el orden debe incluir exactamente las tareas actuales.",
+  );
+}
+
 type ParsedBody<T> = { ok: true; data: T } | { ok: false; response: Response };
 
 /** Lee el cuerpo JSON y lo valida. Si falla, devuelve la respuesta 400 ya armada. */

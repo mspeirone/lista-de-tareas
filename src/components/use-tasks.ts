@@ -51,6 +51,12 @@ export function useTasks() {
         // Alguien borró la tarea desde otra pantalla.
         await load();
         setErrorMessage("Una tarea ya no estaba en el servidor. La lista se actualizó.");
+      } else if (error instanceof ApiError && error.status === 409) {
+        // Alguien agregó o borró tareas mientras se cambiaba el orden.
+        await load();
+        setErrorMessage(
+          "La lista cambió en el servidor y el orden no se guardó. La lista se actualizó.",
+        );
       } else {
         setErrorMessage(messageFrom(error));
       }
@@ -75,6 +81,12 @@ export function useTasks() {
       run(async () => {
         const updated = await tasksApi.update(id, changes);
         setTasks((current) => current.map((task) => (task.id === id ? updated : task)));
+      }),
+
+    /** Guarda el orden completo de la lista. */
+    reorderTasks: (ids: string[]) =>
+      run(async () => {
+        setTasks(await tasksApi.reorder({ ids }));
       }),
 
     /** Borra una o varias tareas. Si alguna falla, las demás igual se borran. */
