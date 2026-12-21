@@ -1,18 +1,32 @@
 :root {
   /* Paleta de cortassa.com.ar. El gris de texto es más oscuro que el del sitio
-     (#7e7e7e) para llegar al contraste mínimo de 4,5:1. */
-  --background: #edf1f0;
-  --surface: #ffffff;
-  --text: #000000;
-  --text-muted: #666666;
-  --line: #dddddd;
-  --control-border: #7e7e7e;
-  --accent: #4e7661;
-  --accent-strong: #4b5c54;
+     (#7e7e7e) para llegar al contraste mínimo de 4,5:1. Cada color lleva su
+     versión clara y su versión oscura; light-dark() elige según color-scheme. */
+  --background: light-dark(#edf1f0, #121816);
+  --surface: light-dark(#ffffff, #1b2320);
+  --text: light-dark(#000000, #e8ecea);
+  --text-muted: light-dark(#666666, #a3ada8);
+  --line: light-dark(#dddddd, #2e3833);
+  --control-border: light-dark(#7e7e7e, #7d8a84);
+  --accent: light-dark(#4e7661, #7fb096);
+  --accent-strong: light-dark(#4b5c54, #9cc4ae);
+  /* Texto sobre los botones de fondo lleno. */
+  --on-accent: light-dark(#ffffff, #0f1512);
   --radius: 3px;
-  --danger: #a3263b;
-  --danger-strong: #7f1b2c;
-  --danger-surface: #fbecee;
+  --danger: light-dark(#a3263b, #f08a9a);
+  --danger-strong: light-dark(#7f1b2c, #f5a8b4);
+  --danger-surface: light-dark(#fbecee, #3a1b21);
+  /* El tema claro es el predeterminado. */
+  color-scheme: light;
+}
+
+/* Lo aplica antes de pintar el script de layout.tsx. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Swagger UI solo tiene versión clara. */
+:root:has(.docs) {
   color-scheme: light;
 }
 
@@ -103,6 +117,59 @@ h2 {
   font-size: 0.875rem;
 }
 
+/* Selector de tema */
+
+.page-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
+.theme-toggle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+}
+
+.segmented label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.segmented label + label {
+  border-left: 1px solid var(--control-border);
+}
+
+/* La opción nativa cubre la etiqueta, invisible: conserva el teclado y el clic. */
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.segmented label:has(:checked) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.segmented label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Controles */
 
 .text-input {
@@ -140,7 +207,7 @@ h2 {
 
 .button-primary {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 /* Como en el menú del sitio: mayúsculas con espaciado. */
@@ -179,7 +246,7 @@ h2 {
 
 .button-danger-solid {
   background: var(--danger);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .button-danger-solid:hover:not(:disabled) {
@@ -475,5 +542,9 @@ h2 {
     grid-template-columns: 1fr auto;
     gap: 2rem;
     padding: 1rem 2rem;
+  }
+
+  .page-toolbar {
+    margin-top: -2.5rem;
   }
 }

@@ -87,6 +87,7 @@ src/
     api/openapi.json/     Documento OpenAPI
   components/
     task-app.tsx          Pantalla principal: reúne los componentes
+    theme-toggle.tsx      Selector de tema
     use-tasks.ts          Estado de la lista y operaciones
     new-task-form.tsx     Alta de tareas
     task-item.tsx         Tarea: completar, editar y borrar
@@ -118,7 +119,7 @@ Además de la API, `npm run check` controla dos reglas del proyecto:
 - La interfaz accede a la API solo mediante `api-client.ts` (lint).
 - Las rutas y los métodos documentados en OpenAPI coinciden con los implementados (pruebas).
 
-Las pruebas de interfaz cubren el flujo completo de una tarea, el foco del teclado después de borrar y el aviso ante un `404`. Para ejecutarlas en local, la primera vez hay que instalar el navegador con `npx playwright install chromium` y generar la versión de producción con `npm run build`.
+Las pruebas de interfaz cubren el flujo completo de una tarea, el foco del teclado después de borrar, el aviso ante un `404` y el cambio de tema. Para ejecutarlas en local, la primera vez hay que instalar el navegador con `npx playwright install chromium` y generar la versión de producción con `npm run build`.
 
 ## Decisiones técnicas
 
@@ -131,6 +132,7 @@ Las pruebas de interfaz cubren el flujo completo de una tarea, el foco del tecla
 | **Ante un `404`, se avisa y se recarga la lista** | Si otra persona borró la tarea, lo hace visible y sincroniza la pantalla | Un pedido adicional |
 | **Campos desconocidos rechazados con `400`** | Un error de tipeo no pasa inadvertido | El cliente debe enviar solo lo documentado |
 | **CSS propio, sin framework** (`globals.css`) | Son pocas pantallas; un framework agregaba configuración sin simplificar mucho | Las clases son globales. Si el proyecto creciera, convendría CSS Modules, Tailwind o una biblioteca de componentes |
+| **Tema claro y oscuro con `light-dark()`** (`globals.css`, `theme-toggle.tsx`) | El tema claro es el predeterminado; la elección del oscuro se guarda en el navegador. Cada color se define una sola vez con sus dos versiones, y un script en `<head>` aplica el oscuro antes de pintar, para que no aparezca primero el claro | Un script en línea; una política CSP estricta tendría que permitirlo. La documentación queda en tema claro, porque Swagger UI no tiene versión oscura |
 
 ## Límites
 
