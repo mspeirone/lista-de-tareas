@@ -37,7 +37,47 @@ Las tareas se guardan en una base libSQL, compatible con SQLite:
 | Local y CI | Archivo `tasks.db` en la raíz del proyecto | Ninguna |
 | Pruebas | Base en memoria, vacía en cada ejecución | La definen `vitest.config.mts` y `playwright.config.ts` |
 
-La tabla se crea en el primer pedido. Si la base es anterior al reordenamiento, en ese mismo pedido se agrega la columna `position` y las tareas conservan su orden de creación. Para probar en local:
+### Modelo de datos
+
+```mermaid
+erDiagram
+    tasks {
+        TEXT id PK "UUID v4, lo genera la API"
+        TEXT title "NOT NULL, de 1 a 200 caracteres (lo controla Zod)"
+        TEXT status "NOT NULL, pending o completed (CHECK)"
+        INTEGER position "NOT NULL, orden de la lista, con índice"
+        TEXT created_at "NOT NULL, ISO 8601 UTC"
+        TEXT updated_at "NOT NULL, ISO 8601 UTC"
+    }
+    schema_migrations {
+        INTEGER version PK "número de la migración"
+        TEXT description "NOT NULL"
+        TEXT applied_at "NOT NULL, ISO 8601 UTC"
+    }
+```
+
+No hay relaciones: la lista es única y no hay usuarios. `schema_migrations` registra el esquema aplicado y no se relaciona con las tareas.
+
+| Columna | Uso |
+|---|---|
+| `position` | Define el orden. Una tarea nueva toma la última posición más uno; `PUT /api/tasks/order` renumera todas desde 1. No es `UNIQUE`, porque SQLite verifica esa restricción fila por fila y el reordenamiento intercambia posiciones en una sola sentencia |
+| `created_at`, `updated_at` | Fechas de alta y de la última edición de `title` o `status`; reordenar no cambia `updated_at`. Solo se guardan en la base: la API no las expone |
+
+### Migraciones
+
+El esquema se define en `src/lib/migrations.ts`, como una lista numerada de migraciones. En el primer pedido de cada instancia se aplican las que falten:
+
+| Versión | Cambio |
+|---|---|
+| 1 | Crear la tabla `tasks` |
+| 2 | Agregar `position`; las tareas existentes conservan su orden de creación |
+| 3 | Reconstruir la tabla con `position` obligatoria, `created_at` y `updated_at`. Las tareas existentes reciben como fechas el momento de la migración |
+
+Cada migración se aplica en una transacción que empieza registrando su número en `schema_migrations`: o se aplica entera o no se aplica. Si dos instancias arrancan a la vez, la segunda choca con ese registro, su transacción se revierte y continúa con la siguiente. Para cambiar el esquema se agrega una migración al final; las ya aplicadas no se modifican.
+
+Si la apertura de la base falla, por ejemplo por un corte de red, el pedido responde `500` y el siguiente vuelve a intentar.
+
+### Probar en local
 
 ```bash
 npm ci
@@ -100,10 +140,12 @@ src/
   lib/
     task-schema.ts        Contrato: reglas, tipos y esquemas
     task-store.ts         Almacenamiento en libSQL (Turso)
+    migrations.ts         Esquema de la base y migraciones
     http.ts               Validación del cuerpo y respuestas de error
     openapi.ts            Descripción de las rutas
     api-client.ts         Acceso a la API desde la interfaz
 tests/api.test.ts         Pruebas de la API
+tests/migrations.test.ts  Pruebas de las migraciones
 tests/ui.e2e.ts           Pruebas de la interfaz
 scripts/smoke.mjs         Prueba del flujo completo
 .github/workflows/        Verificación automática
@@ -132,6 +174,7 @@ Las pruebas de interfaz cubren el flujo completo de una tarea, el foco del tecla
 | **Frontend y API en un solo proyecto Next.js** | Un despliegue y un origen, sin configurar CORS | Se publican y escalan juntos |
 | **Contrato único con Zod** (`task-schema.ts`) | TypeScript no controla los datos que llegan a la API; Zod los valida en cada pedido. De la misma definición salen la validación, los tipos y los esquemas de OpenAPI, para que no se contradigan | Una dependencia más. Solo para validar dos campos, alcanzaba con código propio |
 | **Base libSQL: Turso en Vercel, archivo local en desarrollo** (`task-store.ts`) | Un archivo SQLite no sirve en Vercel: el disco es de solo lectura, salvo `/tmp`, que es propio de cada instancia y se borra. Turso es un servicio compatible con SQLite que comparten todas las instancias, y el mismo cliente usa un archivo o la memoria sin red | Una dependencia y un servicio externo con credenciales. Cada pedido consulta la base por la red |
+| **Migraciones propias, numeradas** (`migrations.ts`) | Con `CREATE TABLE IF NOT EXISTS`, una base existente nunca recibía los cambios de esquema. Cada migración queda registrada y se aplica una sola vez, también si varias instancias arrancan a la vez. No requiere herramientas nuevas | Sin vuelta atrás automática: deshacer un cambio es otra migración. El primer pedido de cada instancia consulta qué migraciones faltan |
 | **La pantalla cambia cuando el servidor confirma** (`use-tasks.ts`) | Si el cambio se mostrara de inmediato, una tarea podría verse completada aunque ya no existiera en el servidor, y habría que revertirlo. Al esperar la respuesta, solo se muestran operaciones realizadas | Con una conexión lenta, el cambio tarda más en verse |
 | **Reordenamiento con Pointer Events, sin biblioteca** (`use-drag-reorder.ts`) | El arrastre nativo de HTML no funciona bien en pantallas táctiles; Pointer Events cubren mouse y táctil con el mismo código. Con el mouse se arrastra la fila entera; en celular, desde el asa, para no impedir el desplazamiento de la página. Con el teclado, las flechas sobre el asa mueven la tarea y un lector de pantalla anuncia la posición nueva | Más código propio que con una biblioteca. No hay animación al acomodarse las filas |
 | **Al soltar, el orden nuevo se ve mientras se guarda** (`use-drag-reorder.ts`) | Es la excepción a esperar la confirmación: volver al orden anterior y saltar al nuevo al confirmar desorienta. La lista queda ocupada hasta que responde el servidor; si falla, vuelve al orden anterior y se avisa | Si el guardado falla, la fila se ve un instante en un lugar donde no quedó |
