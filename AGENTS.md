@@ -7,6 +7,8 @@ Estas reglas orientan; los controles que bloquean un cambio son `npm run check` 
 - Todo cambio en una ruta se refleja en `src/lib/openapi.ts` y en `tests/api.test.ts`.
 - La interfaz accede a la API solo mediante `src/lib/api-client.ts`.
 - Textos visibles en español formal; código e identificadores en inglés.
+- Ramas, mensajes de commit y pull requests en español, en infinitivo («Agregar el modo oscuro»).
+- Los colores se definen solo como variables en `src/app/globals.css`, con `light-dark()` para el tema claro y el oscuro. Contraste mínimo en ambos: 4,5:1 para texto y 3:1 para bordes de controles.
 - Antes de dar una tarea por terminada, ejecutar `npm run check`. No desactivar reglas ni pruebas para que pase.
 - Publicar, desplegar y hacer commits requiere la aprobación de una persona.
 
