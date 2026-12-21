@@ -1,16 +1,25 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { EditIcon, TrashIcon } from "@/components/icons";
 import { TITLE_MAX_LENGTH, type Task, type UpdateTask } from "@/lib/task-schema";
 
+/** Lo que necesita la fila para poder arrastrarse; ausente si la lista no se puede ordenar. */
+export type SortableRow = {
+  ref: Ref<HTMLLIElement>;
+  isDragging: boolean;
+  onPointerDown: (event: PointerEvent<HTMLLIElement>) => void;
+  handle: ReactNode;
+};
+
 type Props = {
   task: Task;
+  sortable?: SortableRow;
   onUpdate: (id: string, changes: UpdateTask) => Promise<boolean>;
   onRequestRemove: () => void;
 };
 
-export function TaskItem({ task, onUpdate, onRequestRemove }: Props) {
+export function TaskItem({ task, sortable, onUpdate, onRequestRemove }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -41,7 +50,7 @@ export function TaskItem({ task, onUpdate, onRequestRemove }: Props) {
 
   if (isEditing) {
     return (
-      <li className="task">
+      <li className="task" ref={sortable?.ref}>
         <form className="task-editor" onSubmit={handleEditSubmit}>
           <input
             className="text-input"
@@ -73,7 +82,13 @@ export function TaskItem({ task, onUpdate, onRequestRemove }: Props) {
   }
 
   return (
-    <li className="task task-row" aria-busy={saving}>
+    <li
+      ref={sortable?.ref}
+      className={sortable?.isDragging ? "task task-row is-dragging" : "task task-row"}
+      aria-busy={saving}
+      onPointerDown={saving ? undefined : sortable?.onPointerDown}
+    >
+      {sortable?.handle}
       <label className="task-label">
         <input
           type="checkbox"

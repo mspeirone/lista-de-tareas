@@ -1,4 +1,4 @@
-import type { CreateTask, ErrorBody, Task, UpdateTask } from "@/lib/task-schema";
+import type { CreateTask, ErrorBody, ReorderTasks, Task, UpdateTask } from "@/lib/task-schema";
 
 export class ApiError extends Error {
   constructor(
@@ -44,6 +44,9 @@ export const tasksApi = {
   },
   async update(id: string, changes: UpdateTask): Promise<Task> {
     return (await request(`/api/tasks/${id}`, withJson("PATCH", changes))).json();
+  },
+  async reorder(order: ReorderTasks): Promise<Task[]> {
+    return (await request("/api/tasks/order", withJson("PUT", order))).json();
   },
   async remove(id: string): Promise<void> {
     await request(`/api/tasks/${id}`, { method: "DELETE" });

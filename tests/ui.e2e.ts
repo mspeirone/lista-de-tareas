@@ -83,3 +83,66 @@ test("aplica el tema elegido y lo conserva al recargar", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
 });
+
+test.describe("reordenamiento", () => {
+  const titles = ["Orden uno", "Orden dos", "Orden tres"];
+  const visibleOrder = async (page: Page) =>
+    (await page.locator(".task-title").allTextContents()).filter((title) =>
+      titles.includes(title),
+    );
+
+  test.beforeEach(async ({ page }) => {
+    for (const title of titles) await createTask(page, title);
+  });
+
+  test.afterEach(async ({ page }) => {
+    for (const title of titles) await deleteTask(page, title);
+  });
+
+  test("arrastra una fila y conserva el orden al recargar", async ({ page }) => {
+    const source = page.getByRole("button", { name: "Mover: Orden tres" });
+    const target = taskRow(page, "Orden uno");
+    const from = await source.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error("No se encontraron las filas.");
+
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 12 });
+    await page.mouse.up();
+
+    await expect.poll(() => visibleOrder(page)).toEqual(["Orden tres", "Orden uno", "Orden dos"]);
+    await expect(page.locator(".task-list")).not.toHaveAttribute("aria-busy", "true");
+    await page.reload();
+    await expect.poll(() => visibleOrder(page)).toEqual(["Orden tres", "Orden uno", "Orden dos"]);
+  });
+
+  test("arrastrar desde el título no completa la tarea", async ({ page }) => {
+    const source = taskRow(page, "Orden uno").locator(".task-title");
+    const target = taskRow(page, "Orden tres");
+    const from = await source.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error("No se encontraron las filas.");
+
+    await page.mouse.move(from.x + 4, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 4, to.y + to.height - 2, { steps: 12 });
+    await page.mouse.up();
+
+    await expect.poll(() => visibleOrder(page)).toEqual(["Orden dos", "Orden tres", "Orden uno"]);
+    await expect(page.getByRole("checkbox", { name: "Orden uno" })).not.toBeChecked();
+  });
+
+  test("mueve una tarea con las flechas del teclado", async ({ page }) => {
+    const handle = page.getByRole("button", { name: "Mover: Orden uno" });
+    await handle.focus();
+    await page.keyboard.press("ArrowDown");
+
+    await expect.poll(() => visibleOrder(page)).toEqual(["Orden dos", "Orden uno", "Orden tres"]);
+    await expect(page.getByText("«Orden uno» quedó en la posición")).toBeAttached();
+    await expect(handle).toBeFocused();
+
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => visibleOrder(page)).toEqual(titles);
+  });
+});

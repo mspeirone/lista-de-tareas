@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   createTaskSchema,
   errorSchema,
+  reorderTasksSchema,
   taskSchema,
   updateTaskSchema,
 } from "@/lib/task-schema";
@@ -16,6 +17,12 @@ const exampleTask = {
   id: "3f2b8c1e-5d47-4a0b-9c36-1e7a52d4f810",
   title: "Preparar la demo",
   status: "pending",
+};
+
+const otherExampleTask = {
+  id: "8a61d0f4-2c9e-4b7a-a3d5-6f0e1b2c3d4e",
+  title: "Enviar el informe",
+  status: "completed",
 };
 
 const idParameter = {
@@ -59,7 +66,8 @@ export const openApiDocument = {
         summary: "Listar las tareas",
         responses: {
           200: {
-            description: "Todas las tareas, en orden de creación.",
+            description:
+              "Todas las tareas, en el orden de la lista. Las nuevas se agregan al final.",
             content: json({ type: "array", items: ref("Task") }, [exampleTask]),
           },
         },
@@ -76,6 +84,37 @@ export const openApiDocument = {
         responses: {
           201: { description: "Tarea creada.", content: json(ref("Task"), exampleTask) },
           400: badRequest,
+        },
+      },
+    },
+    "/api/tasks/order": {
+      put: {
+        tags: ["Tareas"],
+        operationId: "reorderTasks",
+        summary: "Cambiar el orden de la lista",
+        description:
+          "Se envían los IDs de todas las tareas en el orden nuevo, cada uno una sola vez.",
+        requestBody: {
+          required: true,
+          content: json(ref("ReorderTasks"), { ids: [otherExampleTask.id, exampleTask.id] }),
+        },
+        responses: {
+          200: {
+            description: "Orden aplicado. Devuelve la lista en el orden nuevo.",
+            content: json({ type: "array", items: ref("Task") }, [otherExampleTask, exampleTask]),
+          },
+          400: badRequest,
+          409: {
+            description:
+              "Los IDs no coinciden con las tareas actuales: otra pantalla agregó o borró alguna. El orden no cambia.",
+            content: json(ref("Error"), {
+              error: {
+                code: "ORDER_CONFLICT",
+                message:
+                  "La lista cambió en el servidor: el orden debe incluir exactamente las tareas actuales.",
+              },
+            }),
+          },
         },
       },
     },
@@ -116,6 +155,7 @@ export const openApiDocument = {
       Task: z.toJSONSchema(taskSchema),
       CreateTask: z.toJSONSchema(createTaskSchema),
       UpdateTask: { ...z.toJSONSchema(updateTaskSchema), minProperties: 1 },
+      ReorderTasks: z.toJSONSchema(reorderTasksSchema),
       Error: z.toJSONSchema(errorSchema),
     },
   },
