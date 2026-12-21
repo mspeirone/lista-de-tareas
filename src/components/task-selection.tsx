@@ -5,7 +5,8 @@ import type { Task } from "@/lib/task-schema";
 
 type ToolbarProps = {
   selectedCount: number;
-  total: number;
+  /** Si están elegidas todas las tareas que se ven. */
+  allSelected: boolean;
   onToggleAll: () => void;
   onCancel: () => void;
   onRequestRemove: () => void;
@@ -13,7 +14,7 @@ type ToolbarProps = {
 
 export function SelectionToolbar({
   selectedCount,
-  total,
+  allSelected,
   onToggleAll,
   onCancel,
   onRequestRemove,
@@ -26,7 +27,7 @@ export function SelectionToolbar({
       <div className="toolbar-actions">
         {/* El botón «Seleccionar» desaparece al entrar en este modo: el foco pasa acá. */}
         <button className="button button-link" type="button" onClick={onToggleAll} autoFocus>
-          {selectedCount === total ? "Ninguna" : "Todas"}
+          {allSelected ? "Ninguna" : "Todas"}
         </button>
         <button className="button button-link button-quiet" type="button" onClick={onCancel}>
           Cancelar

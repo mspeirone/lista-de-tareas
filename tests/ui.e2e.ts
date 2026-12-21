@@ -146,3 +146,63 @@ test.describe("reordenamiento", () => {
     await expect.poll(() => visibleOrder(page)).toEqual(titles);
   });
 });
+
+test.describe("paginación", () => {
+  const titles = ["Página 1", "Página 2", "Página 3", "Página 4", "Página 5", "Página 6", "Página 7"];
+  const pages = (page: Page) => page.getByRole("navigation", { name: "Páginas de la lista" });
+  const pageSelect = (page: Page) => pages(page).getByLabel("Página", { exact: true });
+  const visible = (page: Page) => page.locator(".task-title");
+
+  test.beforeEach(async ({ page }) => {
+    for (const title of titles.slice(0, 5)) await createTask(page, title);
+    await expect(pages(page)).toHaveCount(0);
+    for (const title of titles.slice(5)) await createTask(page, title);
+  });
+
+  test.afterEach(async ({ page }) => {
+    // Se borran por la API: la página mostrada no importa.
+    const tasks: { id: string; title: string }[] = await (await page.request.get("/api/tasks")).json();
+    for (const task of tasks.filter(({ title }) => titles.includes(title))) {
+      await page.request.delete(`/api/tasks/${task.id}`);
+    }
+  });
+
+  test("divide la lista y navega con los íconos y el selector", async ({ page }) => {
+    // Al crear una tarea se muestra la última página, donde quedó.
+    await expect(pageSelect(page)).toHaveValue("2");
+    await expect(pages(page).getByText("de 2")).toBeVisible();
+    await expect(visible(page)).toHaveText(["Página 6", "Página 7"]);
+
+    const next = pages(page).getByRole("button", { name: "Página siguiente" });
+    await expect(next).toHaveAttribute("aria-disabled", "true");
+
+    await pages(page).getByRole("button", { name: "Página anterior" }).click();
+    await expect(visible(page)).toHaveText(titles.slice(0, 5));
+
+    await pageSelect(page).selectOption("2");
+    await expect(visible(page)).toHaveText(["Página 6", "Página 7"]);
+  });
+
+  test("cambia la cantidad de tareas por página", async ({ page }) => {
+    const size = pages(page).getByLabel("Mostrar");
+    await size.selectOption("Todas");
+    await expect(visible(page)).toHaveText(titles);
+    await expect(pageSelect(page)).toHaveCount(0);
+
+    await size.selectOption("5");
+    await expect(visible(page)).toHaveText(titles.slice(0, 5));
+  });
+
+  test("«Todas» elige solo las tareas de la página mostrada", async ({ page }) => {
+    await pages(page).getByRole("button", { name: "Página anterior" }).click();
+    await page.getByRole("button", { name: "Seleccionar" }).click();
+    await page.getByRole("button", { name: "Todas" }).click();
+    await expect(page.getByText("5 seleccionadas")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ninguna" })).toBeVisible();
+
+    await pageSelect(page).selectOption("2");
+    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Todas" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+  });
+});
