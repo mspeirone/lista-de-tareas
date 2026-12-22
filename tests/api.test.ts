@@ -117,7 +117,7 @@ describe("PATCH /api/tasks/{id}", () => {
     ["sin cambios", {}],
     ["título vacío", { title: "" }],
     ["estado inválido", { status: "archivada" }],
-    ["intento de cambiar el ID", { id: UNKNOWN_ID }],
+    ["intento de cambiar el ID", { title: "Otro título", id: UNKNOWN_ID }],
   ])("rechaza: %s", async (_case, body) => {
     const task = await createTask();
     const response = await PATCH(request("PATCH", body), context(task.id));
@@ -179,9 +179,13 @@ describe("PUT /api/tasks/order", () => {
     const first = await createTask("Primera");
     const second = await createTask("Segunda");
     await reorder({ ids: [second.id, first.id] });
+    await PATCH(request("PATCH", { title: "Primera editada" }), context(first.id));
     await PATCH(request("PATCH", { status: "completed" }), context(second.id));
 
-    expect(await titles()).toEqual(["Segunda", "Primera"]);
+    expect(await listTasks()).toEqual([
+      { ...second, status: "completed" },
+      { ...first, title: "Primera editada" },
+    ]);
   });
 
   it.each([
