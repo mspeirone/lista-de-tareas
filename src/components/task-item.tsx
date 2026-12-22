@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { EditIcon, TrashIcon } from "@/components/icons";
-import { TITLE_MAX_LENGTH, type Task, type UpdateTask } from "@/lib/task-schema";
+import { TaskDetails } from "@/components/task-details";
+import { MAX_DUE_DATE, TITLE_MAX_LENGTH, type Task, type UpdateTask } from "@/lib/task-schema";
 
 /** Lo que necesita la fila para poder arrastrarse; ausente si la lista no se puede ordenar. */
 export type SortableRow = {
@@ -17,14 +18,18 @@ type Props = {
   sortable?: SortableRow;
   onUpdate: (id: string, changes: UpdateTask) => Promise<boolean>;
   onRequestRemove: () => void;
+  /** Avisa que se abrió el editor; devuelve la función que avisa que se cerró. */
+  onEditorOpen: (id: string) => () => void;
 };
 
-export function TaskItem({ task, sortable, onUpdate, onRequestRemove }: Props) {
-  const [draft, setDraft] = useState<string | null>(null);
+export function TaskItem({ task, sortable, onUpdate, onRequestRemove, onEditorOpen }: Props) {
+  const [draft, setDraft] = useState<{ title: string; dueDate: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const isEditing = draft !== null;
   const isCompleted = task.status === "completed";
+
+  useEffect(() => (isEditing ? onEditorOpen(task.id) : undefined), [isEditing, onEditorOpen, task.id]);
 
   async function save(operation: () => Promise<boolean>) {
     setSaving(true);
@@ -41,11 +46,16 @@ export function TaskItem({ task, sortable, onUpdate, onRequestRemove }: Props) {
 
   async function handleEditSubmit(event: FormEvent) {
     event.preventDefault();
-    const title = draft?.trim();
-    if (!title || saving) return;
+    const title = draft?.title.trim();
+    if (!draft || !title || saving) return;
 
-    const unchanged = title === task.title;
-    if (unchanged || (await save(() => onUpdate(task.id, { title })))) closeEditor();
+    // Se envía solo lo que cambió. Una tarea anterior al vencimiento puede seguir sin él.
+    const changes: UpdateTask = {};
+    if (title !== task.title) changes.title = title;
+    if (draft.dueDate && draft.dueDate !== task.dueDate) changes.dueDate = draft.dueDate;
+
+    const unchanged = Object.keys(changes).length === 0;
+    if (unchanged || (await save(() => onUpdate(task.id, changes)))) closeEditor();
   }
 
   if (isEditing) {
@@ -55,16 +65,26 @@ export function TaskItem({ task, sortable, onUpdate, onRequestRemove }: Props) {
           <input
             className="text-input"
             aria-label={`Nuevo título de: ${task.title}`}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            value={draft.title}
+            onChange={(event) => setDraft({ ...draft, title: event.target.value })}
             onKeyDown={(event) => event.key === "Escape" && closeEditor()}
             maxLength={TITLE_MAX_LENGTH}
             autoComplete="off"
             enterKeyHint="done"
             autoFocus
           />
+          <input
+            className="text-input"
+            type="date"
+            aria-label={`Nuevo vencimiento de: ${task.title}`}
+            value={draft.dueDate}
+            onChange={(event) => setDraft({ ...draft, dueDate: event.target.value })}
+            onKeyDown={(event) => event.key === "Escape" && closeEditor()}
+            max={MAX_DUE_DATE}
+            required={task.dueDate !== null}
+          />
           <div className="task-actions">
-            <button className="button button-link" type="submit" disabled={saving || !draft.trim()}>
+            <button className="button button-link" type="submit" disabled={saving || !draft.title.trim()}>
               {saving ? "Guardando…" : "Guardar"}
             </button>
             <button
@@ -98,7 +118,7 @@ export function TaskItem({ task, sortable, onUpdate, onRequestRemove }: Props) {
             save(() => onUpdate(task.id, { status: isCompleted ? "pending" : "completed" }))
           }
         />
-        <span className={isCompleted ? "task-title is-completed" : "task-title"}>{task.title}</span>
+        <TaskDetails task={task} />
       </label>
       <div className="task-actions">
         <button
@@ -107,7 +127,7 @@ export function TaskItem({ task, sortable, onUpdate, onRequestRemove }: Props) {
           type="button"
           title="Editar"
           aria-label={`Editar: ${task.title}`}
-          onClick={() => setDraft(task.title)}
+          onClick={() => setDraft({ title: task.title, dueDate: task.dueDate ?? "" })}
           disabled={saving}
         >
           <EditIcon />

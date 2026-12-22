@@ -9,6 +9,7 @@ import { taskSchema, type Task } from "@/lib/task-schema";
 import { taskStore } from "@/lib/task-store";
 
 const URL_BASE = "http://localhost/api/tasks";
+const DUE_DATE = "2026-12-31";
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
 const request = (method: string, body?: unknown) =>
@@ -19,8 +20,8 @@ const request = (method: string, body?: unknown) =>
 
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
 
-async function createTask(title = "Preparar la demo"): Promise<Task> {
-  const response = await POST(request("POST", { title }));
+async function createTask(title = "Preparar la demo", dueDate = DUE_DATE): Promise<Task> {
+  const response = await POST(request("POST", { title, dueDate }));
   return response.json();
 }
 
@@ -67,20 +68,48 @@ describe("GET /api/tasks", () => {
 
 describe("POST /api/tasks", () => {
   it("crea una tarea pendiente y quita los espacios sobrantes", async () => {
-    const response = await POST(request("POST", { title: "  Revisar la API  " }));
+    const response = await POST(request("POST", { title: "  Revisar la API  ", dueDate: DUE_DATE }));
     const task = await response.json();
 
     expect(response.status).toBe(201);
-    expect(taskSchema.parse(task)).toMatchObject({ title: "Revisar la API", status: "pending" });
+    expect(taskSchema.parse(task)).toMatchObject({
+      title: "Revisar la API",
+      status: "pending",
+      dueDate: DUE_DATE,
+    });
     expect(await listTasks()).toEqual([task]);
   });
 
+  it.each(["2000-01-01", "2028-02-29"])("admite una fecha pasada o bisiesta: %s", async (dueDate) => {
+    const response = await POST(request("POST", { title: "Tarea", dueDate }));
+    expect(response.status).toBe(201);
+    expect((await response.json()).dueDate).toBe(dueDate);
+  });
+
   it.each([
-    ["sin título", {}],
-    ["título vacío", { title: "   " }],
-    ["título que no es texto", { title: 42 }],
-    ["título demasiado largo", { title: "a".repeat(201) }],
-    ["campo desconocido", { title: "Tarea", priority: "alta" }],
+    ["falta", undefined, "El vencimiento es obligatorio."],
+    ["es null", null, "El vencimiento debe ser una fecha real"],
+    ["está vacía", "", "El vencimiento debe ser una fecha real"],
+    ["no es texto", 20261231, "El vencimiento debe ser una fecha real"],
+    ["tiene otro formato", "31/12/2026", "El vencimiento debe ser una fecha real"],
+    ["incluye la hora", "2026-12-31T10:00:00Z", "El vencimiento debe ser una fecha real"],
+    ["no existe", "2026-02-30", "El vencimiento debe ser una fecha real"],
+    ["es 29 de febrero de un año no bisiesto", "2027-02-29", "El vencimiento debe ser una fecha real"],
+  ])("rechaza la tarea si la fecha %s", async (_case, dueDate, message) => {
+    const response = await POST(request("POST", { title: "Tarea", dueDate }));
+    expect(response.status).toBe(400);
+    const { error } = await response.json();
+    expect(error.code).toBe("VALIDATION_ERROR");
+    expect(error.message).toContain(message);
+    expect(await listTasks()).toEqual([]);
+  });
+
+  it.each([
+    ["sin título", { dueDate: DUE_DATE }],
+    ["título vacío", { title: "   ", dueDate: DUE_DATE }],
+    ["título que no es texto", { title: 42, dueDate: DUE_DATE }],
+    ["título demasiado largo", { title: "a".repeat(201), dueDate: DUE_DATE }],
+    ["campo desconocido", { title: "Tarea", dueDate: DUE_DATE, priority: "alta" }],
   ])("rechaza: %s", async (_case, body) => {
     const response = await POST(request("POST", body));
     expect(response.status).toBe(400);
@@ -105,6 +134,15 @@ describe("PATCH /api/tasks/{id}", () => {
     expect(await response.json()).toEqual({ ...task, title: "Nuevo título", status: "completed" });
   });
 
+  it("edita la fecha sin cambiar el título ni el estado", async () => {
+    const task = await createTask();
+    const response = await PATCH(request("PATCH", { dueDate: "2027-01-15" }), context(task.id));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ...task, dueDate: "2027-01-15" });
+    expect(await listTasks()).toEqual([{ ...task, dueDate: "2027-01-15" }]);
+  });
+
   it("marca como completada y vuelve a pendiente", async () => {
     const task = await createTask();
     for (const status of ["completed", "pending"] as const) {
@@ -118,6 +156,9 @@ describe("PATCH /api/tasks/{id}", () => {
     ["título vacío", { title: "" }],
     ["estado inválido", { status: "archivada" }],
     ["intento de cambiar el ID", { title: "Otro título", id: UNKNOWN_ID }],
+    ["fecha inexistente", { dueDate: "2026-02-30" }],
+    ["fecha con otro formato", { dueDate: "15/01/2027" }],
+    ["intento de quitar la fecha", { title: "Otro título", dueDate: null }],
   ])("rechaza: %s", async (_case, body) => {
     const task = await createTask();
     const response = await PATCH(request("PATCH", body), context(task.id));
@@ -164,6 +205,14 @@ describe("PUT /api/tasks/order", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([third, first, second]);
     expect(await titles()).toEqual(["Tercera", "Primera", "Segunda"]);
+  });
+
+  it("conserva la fecha de cada tarea", async () => {
+    const first = await createTask("Primera", "2026-01-10");
+    const second = await createTask("Segunda", "2027-02-20");
+    const response = await reorder({ ids: [second.id, first.id] });
+
+    expect((await response.json()).map((task: Task) => task.dueDate)).toEqual(["2027-02-20", "2026-01-10"]);
   });
 
   it("agrega las tareas nuevas al final del orden elegido", async () => {
@@ -235,15 +284,24 @@ describe("OpenAPI", () => {
 
   it("publica las mismas reglas que valida la API", () => {
     const { Task, CreateTask, UpdateTask, ReorderTasks } = openApiDocument.components.schemas;
-    expect(Task).toMatchObject({ required: ["id", "title", "status"] });
+    expect(Task).toMatchObject({
+      required: ["id", "title", "status", "dueDate"],
+      properties: { dueDate: { anyOf: [{ type: "string", format: "date" }, { type: "null" }] } },
+    });
     expect(CreateTask).toMatchObject({
-      required: ["title"],
+      required: ["title", "dueDate"],
       additionalProperties: false,
-      properties: { title: { minLength: 1, maxLength: 200 } },
+      properties: {
+        title: { minLength: 1, maxLength: 200 },
+        dueDate: { type: "string", format: "date" },
+      },
     });
     expect(UpdateTask).toMatchObject({
       minProperties: 1,
-      properties: { status: { enum: ["pending", "completed"] } },
+      properties: {
+        status: { enum: ["pending", "completed"] },
+        dueDate: { type: "string", format: "date" },
+      },
     });
     expect(ReorderTasks).toMatchObject({
       required: ["ids"],

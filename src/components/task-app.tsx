@@ -1,13 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { NewTaskForm } from "@/components/new-task-form";
 import { PAGE_SIZES, Pagination, type PageSize } from "@/components/pagination";
 import { SortableTaskList } from "@/components/sortable-task-list";
 import { SelectionList, SelectionToolbar } from "@/components/task-selection";
 import { useTasks } from "@/components/use-tasks";
-import type { Task } from "@/lib/task-schema";
+import { sortTasks, type SortBy } from "@/lib/sort-tasks";
+import type { CreateTask, Task, UpdateTask } from "@/lib/task-schema";
+
+const SORT_OPTIONS: { value: SortBy; label: string }[] = [
+  { value: "manual", label: "Orden manual" },
+  { value: "title", label: "Tarea" },
+  { value: "dueDate", label: "Vencimiento" },
+];
 
 /** Con más tareas que la menor cantidad por página, se muestran los controles de paginación. */
 const MIN_PAGE_SIZE = Math.min(...PAGE_SIZES.filter((size) => size !== "all"));
@@ -40,6 +47,9 @@ export function TaskApp() {
   const isReady = loadState === "ready";
   const selected = tasks.filter((task) => selectedIds?.has(task.id));
 
+  const [sortBy, setSortBy] = useState<SortBy>("manual");
+  const sortedTasks = sortTasks(tasks, sortBy);
+
   const [requestedPage, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(MIN_PAGE_SIZE);
   const size = pageSize === "all" ? Math.max(tasks.length, 1) : pageSize;
@@ -47,14 +57,59 @@ export function TaskApp() {
   // Si se borran las últimas tareas, la página pedida puede dejar de existir.
   const page = Math.min(requestedPage, pageCount);
   const pageStart = (page - 1) * size;
-  const pageTasks = tasks.slice(pageStart, pageStart + size);
+  const pageTasks = sortedTasks.slice(pageStart, pageStart + size);
   const allPageSelected = pageTasks.every((task) => selectedIds?.has(task.id));
 
-  async function createTask(title: string) {
-    const created = await actions.createTask(title);
-    // La tarea nueva queda al final: se muestra la página donde quedó.
-    if (created && pageSize !== "all") setPage(Math.ceil((tasks.length + 1) / pageSize));
-    return created;
+  /** Lo que se muestra ahora: puede cambiar mientras se espera al servidor. */
+  const view = useRef({ tasks, sortBy, page, pageSize });
+  useLayoutEffect(() => {
+    view.current = { tasks, sortBy, page, pageSize };
+  });
+
+  /** Tareas con el editor abierto en la página mostrada. */
+  const openEditors = useRef(new Set<string>());
+  const trackEditor = useCallback((id: string) => {
+    const editors = openEditors.current;
+    editors.add(id);
+    return () => void editors.delete(id);
+  }, []);
+
+  /** Página en la que queda una tarea dentro de una lista, con el orden y la cantidad actuales. */
+  function pageOf(id: string, list: Task[]) {
+    const { sortBy, pageSize } = view.current;
+    const index = sortTasks(list, sortBy).findIndex((task) => task.id === id);
+    return pageSize === "all" ? 1 : Math.floor(index / pageSize) + 1;
+  }
+
+  async function createTask(task: CreateTask) {
+    const created = await actions.createTask(task);
+    // Se muestra la página donde quedó la tarea nueva.
+    if (created) {
+      const others = view.current.tasks.filter((other) => other.id !== created.id);
+      setPage(pageOf(created.id, [...others, created]));
+    }
+    return created !== null;
+  }
+
+  async function updateTask(id: string, changes: UpdateTask) {
+    const updated = await actions.updateTask(id, changes);
+    if (updated && view.current.sortBy !== "manual") {
+      const list = view.current.tasks.map((task) => (task.id === id ? { ...task, ...changes } : task));
+      const nextPage = pageOf(id, list);
+      // Al editarla puede cambiar de página: se la sigue, sin perder el foco.
+      if (nextPage !== view.current.page) {
+        // Cambiar de página cierra los editores: si hay otro abierto, se conserva lo escrito.
+        const hasOtherEditor = [...openEditors.current].some((other) => other !== id);
+        if (!hasOtherEditor) setPage(nextPage);
+        focusHeadingIfLost();
+      }
+    }
+    return updated;
+  }
+
+  function changeSort(next: SortBy) {
+    setSortBy(next);
+    setPage(1);
   }
 
   /** Al cambiar la cantidad, se muestra la página que contiene la primera tarea visible. */
@@ -97,12 +152,16 @@ export function TaskApp() {
     setSelectedIds(null);
   }
 
-  function closeDeleteDialog() {
-    setTasksToDelete([]);
-    // Si el botón que abrió el diálogo desaparece tras el render, el foco no debe perderse.
+  /** Si el elemento enfocado desaparece tras el render, el foco pasa al título. */
+  function focusHeadingIfLost() {
     requestAnimationFrame(() => {
       if (document.activeElement === document.body) heading.current?.focus();
     });
+  }
+
+  function closeDeleteDialog() {
+    setTasksToDelete([]);
+    focusHeadingIfLost();
   }
 
   return (
@@ -149,6 +208,22 @@ export function TaskApp() {
             <p className="summary" aria-live="polite">
               {summary(tasks)}
             </p>
+            {tasks.length > 1 && (
+              <label className="sort-field">
+                Ordenar por
+                <select
+                  className="select-input"
+                  value={sortBy}
+                  onChange={(event) => changeSort(event.target.value as SortBy)}
+                >
+                  {SORT_OPTIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="toolbar-actions">
               <button
                 ref={selectButton}
@@ -165,9 +240,11 @@ export function TaskApp() {
             tasks={pageTasks}
             offset={pageStart}
             total={tasks.length}
+            canReorder={sortBy === "manual"}
             onReorder={reorderPage}
-            onUpdate={actions.updateTask}
+            onUpdate={updateTask}
             onRequestRemove={(task) => setTasksToDelete([task])}
+            onEditorOpen={trackEditor}
           />
         </>
       )}

@@ -17,12 +17,14 @@ const exampleTask = {
   id: "3f2b8c1e-5d47-4a0b-9c36-1e7a52d4f810",
   title: "Preparar la demo",
   status: "pending",
+  dueDate: "2026-12-31",
 };
 
 const otherExampleTask = {
   id: "8a61d0f4-2c9e-4b7a-a3d5-6f0e1b2c3d4e",
   title: "Enviar el informe",
   status: "completed",
+  dueDate: null,
 };
 
 const idParameter = {
@@ -67,7 +69,7 @@ export const openApiDocument = {
         responses: {
           200: {
             description:
-              "Todas las tareas, en el orden de la lista. Las nuevas se agregan al final.",
+              "Todas las tareas, en el orden de la lista. Las nuevas se agregan al final. dueDate es null en las tareas creadas antes de que existiera el vencimiento, hasta que se les asigna uno.",
             content: json({ type: "array", items: ref("Task") }, [exampleTask]),
           },
         },
@@ -76,10 +78,14 @@ export const openApiDocument = {
         tags: ["Tareas"],
         operationId: "createTask",
         summary: "Crear una tarea",
-        description: "La tarea se crea siempre en estado pendiente.",
+        description:
+          "La tarea se crea siempre en estado pendiente. dueDate es el vencimiento: la fecha en la que se debe realizar, sin hora (YYYY-MM-DD); se admiten fechas pasadas.",
         requestBody: {
           required: true,
-          content: json(ref("CreateTask"), { title: "Preparar la demo" }),
+          content: json(ref("CreateTask"), {
+            title: exampleTask.title,
+            dueDate: exampleTask.dueDate,
+          }),
         },
         responses: {
           201: { description: "Tarea creada.", content: json(ref("Task"), exampleTask) },
@@ -122,8 +128,8 @@ export const openApiDocument = {
       patch: {
         tags: ["Tareas"],
         operationId: "updateTask",
-        summary: "Editar el título o cambiar el estado",
-        description: "Se envían solo los campos que cambian; al menos uno es obligatorio.",
+        summary: "Editar el título o el vencimiento, o cambiar el estado",
+        description: "Se envían solo los campos que cambian; al menos uno es obligatorio. El vencimiento se puede cambiar, pero no quitar.",
         parameters: [idParameter],
         requestBody: {
           required: true,

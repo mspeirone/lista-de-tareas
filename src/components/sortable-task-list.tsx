@@ -13,9 +13,12 @@ type Props = {
   offset: number;
   /** Cantidad de tareas de la lista entera. */
   total: number;
+  /** Si se puede cambiar el orden; no, cuando la lista se ve ordenada por un campo. */
+  canReorder: boolean;
   onReorder: (ids: string[]) => Promise<boolean>;
   onUpdate: (id: string, changes: UpdateTask) => Promise<boolean>;
   onRequestRemove: (task: Task) => void;
+  onEditorOpen: (id: string) => () => void;
 };
 
 const MOVE_KEYS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 };
@@ -28,14 +31,16 @@ export function SortableTaskList({
   tasks,
   offset,
   total,
+  canReorder,
   onReorder,
   onUpdate,
   onRequestRemove,
+  onEditorOpen,
 }: Props) {
   const helpId = useId();
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const [announcement, setAnnouncement] = useState("");
-  const isSortable = tasks.length > 1;
+  const isSortable = canReorder && tasks.length > 1;
 
   async function commit(ids: string[], movedId: string) {
     const saved = await onReorder(ids);
@@ -87,6 +92,7 @@ export function SortableTaskList({
             task={task}
             onUpdate={onUpdate}
             onRequestRemove={() => onRequestRemove(task)}
+            onEditorOpen={onEditorOpen}
             sortable={
               isSortable
                 ? {

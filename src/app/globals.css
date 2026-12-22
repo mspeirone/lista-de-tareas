@@ -276,6 +276,12 @@ h2 {
   gap: 0.5rem;
 }
 
+.new-task-date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .list-toolbar {
   display: flex;
   align-items: center;
@@ -283,6 +289,20 @@ h2 {
   gap: 0.5rem;
   min-height: 2.75rem;
   margin-top: 0.75rem;
+}
+
+/* En celular, el orden va en una segunda línea. */
+.list-toolbar:has(.sort-field) {
+  flex-wrap: wrap;
+}
+
+.sort-field {
+  display: flex;
+  order: 1;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
 }
 
 /* En celular, el contador y las acciones no entran en una sola línea. */
@@ -399,6 +419,23 @@ h2 {
   content: "";
 }
 
+.task-details {
+  display: grid;
+  min-width: 0;
+}
+
+.task-due-date {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* El rojo acompaña al texto «Vencida»: el color no es la única señal. */
+.task-details.is-overdue,
+.is-overdue .task-due-date {
+  color: var(--danger);
+}
+
 .task-title {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -418,6 +455,10 @@ h2 {
 
 .task-editor {
   padding: 0.375rem 0;
+}
+
+.task-editor input[type="date"] {
+  margin-top: 0.5rem;
 }
 
 .task-editor .task-actions {
@@ -591,7 +632,14 @@ h2 {
   }
 
   .new-task {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
+    column-gap: 0.75rem;
+  }
+
+  .sort-field {
+    order: 0;
+    flex-basis: auto;
+    margin-left: auto;
   }
 
   .list-toolbar.is-selecting {
@@ -604,6 +652,12 @@ h2 {
     display: flex;
     align-items: center;
     gap: 1rem;
+  }
+
+  .task-editor input[type="date"] {
+    flex: none;
+    width: auto;
+    margin-top: 0;
   }
 
   .task-editor .task-actions {

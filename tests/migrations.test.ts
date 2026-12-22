@@ -55,6 +55,7 @@ describe("migraciones", () => {
       position: { notNull: true },
       created_at: { notNull: true },
       updated_at: { notNull: true },
+      due_date: { notNull: false },
     });
   });
 
@@ -91,6 +92,25 @@ describe("migraciones", () => {
 
     // La que no tenía posición toma su rowid (3) y queda entre 2 y 7.
     expect(await titlesInOrder(db)).toEqual(["Primera", "Tercera", "Segunda"]);
+  });
+
+  it("agregan la fecha sin cambiar las tareas de una base anterior", async () => {
+    const db = openClient();
+    await migrate(db, MIGRATIONS.filter(({ version }) => version < 4));
+    await db.execute(
+      `INSERT INTO tasks (id, title, status, position)
+       VALUES ('a', 'Primera', 'completed', 1), ('b', 'Segunda', 'pending', 2)`,
+    );
+    const list = async () => {
+      const { rows } = await db.execute("SELECT * FROM tasks ORDER BY position");
+      return rows.map((row) => ({ ...row }));
+    };
+    const before = await list();
+
+    await migrate(db);
+
+    expect(await versions(db)).toContain(4);
+    expect(await list()).toEqual(before.map((row) => ({ ...row, due_date: null })));
   });
 
   it("no hacen nada si la base ya está al día", async () => {
