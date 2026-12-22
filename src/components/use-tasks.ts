@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, tasksApi } from "@/lib/api-client";
-import type { Task, UpdateTask } from "@/lib/task-schema";
+import type { CreateTask, Task, UpdateTask } from "@/lib/task-schema";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -12,7 +12,7 @@ const messageFrom = (error: unknown) =>
 /**
  * Estado de la lista y operaciones contra la API.
  * La interfaz cambia después de que el servidor confirma, nunca antes.
- * Cada operación devuelve true si se completó.
+ * Salvo createTask, cada operación devuelve true si se completó.
  */
 export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -71,11 +71,16 @@ export function useTasks() {
     retry,
     dismissError: () => setErrorMessage(null),
 
-    createTask: (title: string) =>
-      run(async () => {
-        const created = await tasksApi.create({ title });
-        setTasks((current) => [...current, created]);
-      }),
+    /** Devuelve la tarea creada, o null si no se pudo crear. */
+    createTask: async (task: CreateTask): Promise<Task | null> => {
+      let created: Task | null = null;
+      await run(async () => {
+        const saved = await tasksApi.create(task);
+        setTasks((current) => [...current, saved]);
+        created = saved;
+      });
+      return created;
+    },
 
     updateTask: (id: string, changes: UpdateTask) =>
       run(async () => {

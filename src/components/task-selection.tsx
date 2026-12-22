@@ -1,6 +1,7 @@
 "use client";
 
 import { TrashIcon } from "@/components/icons";
+import { TaskDetails } from "@/components/task-details";
 import type { Task } from "@/lib/task-schema";
 
 type ToolbarProps = {
@@ -57,6 +58,7 @@ export function SelectionList({ tasks, selectedIds, onToggle }: ListProps) {
     <ul className="task-list">
       {tasks.map((task) => {
         const isCompleted = task.status === "completed";
+        const dueDateId = `due-date-${task.id}`;
         return (
           <li key={task.id} className="task">
             <label className="task-label">
@@ -64,12 +66,11 @@ export function SelectionList({ tasks, selectedIds, onToggle }: ListProps) {
                 className="select-control"
                 type="checkbox"
                 aria-label={`Seleccionar: ${task.title}${isCompleted ? " (completada)" : ""}`}
+                aria-describedby={dueDateId}
                 checked={selectedIds.has(task.id)}
                 onChange={() => onToggle(task.id)}
               />
-              <span className={isCompleted ? "task-title is-completed" : "task-title"}>
-                {task.title}
-              </span>
+              <TaskDetails task={task} dueDateId={dueDateId} />
             </label>
           </li>
         );

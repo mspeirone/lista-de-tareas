@@ -3,8 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 const taskRow = (page: Page, title: string) =>
   page.getByRole("listitem").filter({ hasText: title });
 
-async function createTask(page: Page, title: string) {
+/** Fecha lejana, para que las tareas de las demás pruebas no aparezcan vencidas. */
+const FUTURE_DATE = "2099-12-31";
+
+async function createTask(page: Page, title: string, dueDate = FUTURE_DATE) {
   await page.getByLabel("Título de la nueva tarea").fill(title);
+  await page.getByLabel("Vencimiento", { exact: true }).fill(dueDate);
   await page.getByRole("button", { name: "Agregar" }).click();
   await expect(taskRow(page, title)).toBeVisible();
 }
@@ -13,6 +17,17 @@ async function deleteTask(page: Page, title: string) {
   await page.getByRole("button", { name: `Borrar: ${title}` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Borrar" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+/** Retiene los pedidos con ese método hasta que se llama a la función devuelta. */
+async function holdRequest(page: Page, url: string, method: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    if (route.request().method() === method) await released;
+    await route.continue();
+  });
+  return release;
 }
 
 test.beforeEach(({ page }) => page.goto("/"));
@@ -82,6 +97,242 @@ test("aplica el tema elegido y lo conserva al recargar", async ({ page }) => {
   await expect(html).not.toHaveAttribute("data-theme");
   await page.reload();
   await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
+});
+
+test.describe("vencimiento", () => {
+  // A las 22:30 en Buenos Aires ya es 16 de junio en UTC: un cálculo en UTC falla.
+  test.use({ timezoneId: "America/Argentina/Buenos_Aires" });
+  const NOW = new Date("2026-06-15T22:30:00-03:00");
+  const DANGER = "rgb(163, 38, 59)";
+  const title = (page: Page, text: string) => taskRow(page, text).locator(".task-title");
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.reload();
+  });
+
+  test.afterEach(async ({ page }) => {
+    const tasks: { id: string }[] = await (await page.request.get("/api/tasks")).json();
+    for (const { id } of tasks) await page.request.delete(`/api/tasks/${id}`);
+  });
+
+  test("propone el día actual, exige la fecha y la muestra en la lista", async ({ page }) => {
+    const date = page.getByLabel("Vencimiento", { exact: true });
+    await expect(date).toHaveValue("2026-06-15");
+
+    await date.fill("");
+    await page.getByLabel("Título de la nueva tarea").fill("Pagar la factura");
+    await page.getByRole("button", { name: "Agregar" }).click();
+    await expect(date).toBeFocused();
+    await expect(taskRow(page, "Pagar la factura")).toHaveCount(0);
+
+    await date.fill("2026-07-09");
+    await page.getByRole("button", { name: "Agregar" }).click();
+    await expect(taskRow(page, "Pagar la factura")).toContainText("Vencimiento: 09/07/2026");
+    // Para la tarea siguiente se propone otra vez el día actual.
+    await expect(date).toHaveValue("2026-06-15");
+
+    await page.reload();
+    await expect(taskRow(page, "Pagar la factura")).toContainText("Vencimiento: 09/07/2026");
+  });
+
+  test("edita la fecha y actualiza el vencimiento", async ({ page }) => {
+    await createTask(page, "Pagar la factura", "2026-06-14");
+    await expect(taskRow(page, "Pagar la factura")).toContainText("Vencida");
+
+    await page.getByRole("button", { name: "Editar: Pagar la factura" }).click();
+    const date = page.getByLabel("Nuevo vencimiento de: Pagar la factura");
+    await expect(date).toHaveValue("2026-06-14");
+
+    // La fecha se puede cambiar, pero no quitar.
+    await date.fill("");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(date).toBeFocused();
+
+    await date.fill("2026-06-20");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(taskRow(page, "Pagar la factura")).toContainText("Vencimiento: 20/06/2026");
+    await expect(taskRow(page, "Pagar la factura")).not.toContainText("Vencida");
+
+    await page.reload();
+    await expect(taskRow(page, "Pagar la factura")).toContainText("Vencimiento: 20/06/2026");
+  });
+
+  test("muestra en rojo y con texto solo las pendientes vencidas", async ({ page }) => {
+    await createTask(page, "De ayer", "2026-06-14");
+    await createTask(page, "De hoy", "2026-06-15");
+    await createTask(page, "De mañana", "2026-06-16");
+
+    await expect(taskRow(page, "De ayer")).toContainText("Vencida: 14/06/2026");
+    await expect(title(page, "De ayer")).toHaveCSS("color", DANGER);
+    for (const text of ["De hoy", "De mañana"]) {
+      await expect(taskRow(page, text)).not.toContainText("Vencida");
+      await expect(title(page, text)).toHaveCSS("color", "rgb(0, 0, 0)");
+    }
+
+    // El modo selección muestra lo mismo.
+    await page.getByRole("button", { name: "Seleccionar" }).click();
+    await expect(page.getByText("Vencida")).toHaveCount(1);
+    await expect(title(page, "De ayer")).toHaveCSS("color", DANGER);
+    await page.getByRole("button", { name: "Cancelar" }).click();
+
+    // Al completarla deja de estar vencida; al volver a pendiente, vuelve a estarlo.
+    const checkbox = page.getByRole("checkbox", { name: "De ayer" });
+    await checkbox.click();
+    await expect(checkbox).toBeChecked();
+    await expect(taskRow(page, "De ayer")).not.toContainText("Vencida");
+    await expect(title(page, "De ayer")).not.toHaveCSS("color", DANGER);
+    await checkbox.click();
+    await expect(taskRow(page, "De ayer")).toContainText("Vencida");
+  });
+
+  test("marca la tarea como vencida al cambiar el día, sin recargar", async ({ page }) => {
+    await createTask(page, "De hoy", "2026-06-15");
+    await expect(taskRow(page, "De hoy")).not.toContainText("Vencida");
+
+    await page.clock.setFixedTime(new Date("2026-06-16T00:01:00-03:00"));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(taskRow(page, "De hoy")).toContainText("Vencida");
+  });
+
+  test("admite tareas anteriores sin fecha: no vencen y se pueden editar", async ({ page }) => {
+    // La API no permite crear tareas sin fecha: se simula una guardada antes del cambio.
+    const id = "3f2b8c1e-5d47-4a0b-9c36-1e7a52d4f810";
+    let task = { id, title: "Antigua", status: "pending", dueDate: null };
+    const changes: unknown[] = [];
+    await page.route("**/api/tasks", (route) => route.fulfill({ json: [task] }));
+    await page.route(`**/api/tasks/${id}`, (route) => {
+      const body = route.request().postDataJSON();
+      changes.push(body);
+      task = { ...task, ...body };
+      return route.fulfill({ json: task });
+    });
+    await page.reload();
+
+    await expect(taskRow(page, "Antigua")).toContainText("Sin vencimiento");
+    await expect(taskRow(page, "Antigua")).not.toContainText("Vencida");
+
+    // Se puede cambiar el título sin asignar una fecha.
+    await page.getByRole("button", { name: "Editar: Antigua" }).click();
+    await page.getByLabel("Nuevo título de: Antigua").fill("Renovada");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(taskRow(page, "Renovada")).toContainText("Sin vencimiento");
+
+    await page.getByRole("button", { name: "Editar: Renovada" }).click();
+    await page.getByLabel("Nuevo vencimiento de: Renovada").fill("2026-06-20");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(taskRow(page, "Renovada")).toContainText("Vencimiento: 20/06/2026");
+    expect(changes).toEqual([{ title: "Renovada" }, { dueDate: "2026-06-20" }]);
+  });
+
+  test("no produce errores en la consola al cargar tareas vencidas", async ({ page }) => {
+    await createTask(page, "De ayer", "2026-06-14");
+    const errors: string[] = [];
+    page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    await page.reload();
+    await expect(taskRow(page, "De ayer")).toContainText("Vencida");
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("orden de la lista", () => {
+  const titles = (page: Page) => page.locator(".task-title");
+  const sort = (page: Page) => page.getByLabel("Ordenar por");
+
+  test.beforeEach(async ({ page }) => {
+    await createTask(page, "Zapatos", "2099-03-01");
+    await createTask(page, "Agua", "2099-05-01");
+    await createTask(page, "Mesa", "2099-01-01");
+  });
+
+  test.afterEach(async ({ page }) => {
+    const tasks: { id: string }[] = await (await page.request.get("/api/tasks")).json();
+    for (const { id } of tasks) await page.request.delete(`/api/tasks/${id}`);
+  });
+
+  test("ordena por tarea o por vencimiento y vuelve al orden manual", async ({ page }) => {
+    await expect(titles(page)).toHaveText(["Zapatos", "Agua", "Mesa"]);
+
+    await sort(page).selectOption("Tarea");
+    await expect(titles(page)).toHaveText(["Agua", "Mesa", "Zapatos"]);
+    // El orden por un campo no se cambia a mano.
+    await expect(page.getByRole("button", { name: /^Mover:/ })).toHaveCount(0);
+
+    await sort(page).selectOption("Vencimiento");
+    await expect(titles(page)).toHaveText(["Mesa", "Zapatos", "Agua"]);
+
+    await page.getByRole("button", { name: "Editar: Mesa" }).click();
+    await page.getByLabel("Nuevo vencimiento de: Mesa").fill("2099-04-01");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(titles(page)).toHaveText(["Zapatos", "Mesa", "Agua"]);
+    await expect(page.getByRole("button", { name: "Editar: Mesa" })).toBeFocused();
+
+    await sort(page).selectOption("Orden manual");
+    await expect(titles(page)).toHaveText(["Zapatos", "Agua", "Mesa"]);
+    await expect(page.getByRole("button", { name: /^Mover:/ })).toHaveCount(3);
+  });
+
+  test("ordena la lista completa y sigue a la tarea creada o editada", async ({ page }) => {
+    for (const title of ["Banco", "Cama", "Duna"]) await createTask(page, title, "2099-06-01");
+    await sort(page).selectOption("Tarea");
+    await expect(titles(page)).toHaveText(["Agua", "Banco", "Cama", "Duna", "Mesa"]);
+
+    await createTask(page, "Zorro");
+    await expect(titles(page)).toHaveText(["Zapatos", "Zorro"]);
+    await createTask(page, "Alfa");
+    await expect(titles(page)).toHaveText(["Agua", "Alfa", "Banco", "Cama", "Duna"]);
+
+    await page.getByRole("button", { name: "Editar: Alfa" }).click();
+    await page.getByLabel("Nuevo título de: Alfa").fill("Zeta");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(titles(page)).toHaveText(["Zapatos", "Zeta", "Zorro"]);
+    await expect(page.getByRole("heading", { name: "Mis tareas" })).toBeFocused();
+  });
+
+  test("no descarta otra edición abierta si la tarea guardada cambia de página", async ({ page }) => {
+    for (const title of ["Banco", "Cama", "Duna"]) await createTask(page, title);
+    await sort(page).selectOption("Tarea");
+    await page.getByRole("button", { name: "Editar: Banco" }).click();
+    await page.getByLabel("Nuevo título de: Banco").fill("Banco sin guardar");
+
+    await page.getByRole("button", { name: "Editar: Agua" }).click();
+    await page.getByLabel("Nuevo título de: Agua").fill("Zeta");
+    await page.getByLabel("Nuevo título de: Agua").press("Enter");
+
+    await expect(titles(page)).toHaveText(["Cama", "Duna", "Mesa", "Zapatos"]);
+    await expect(page.getByLabel("Nuevo título de: Banco")).toHaveValue("Banco sin guardar");
+  });
+
+  test("muestra el orden elegido aunque se esté guardando un arrastre", async ({ page }) => {
+    const release = await holdRequest(page, "**/api/tasks/order", "PUT");
+    await page.getByRole("button", { name: "Mover: Zapatos" }).press("ArrowDown");
+    await expect(titles(page)).toHaveText(["Agua", "Zapatos", "Mesa"]);
+
+    await sort(page).selectOption("Tarea");
+    await expect(titles(page)).toHaveText(["Agua", "Mesa", "Zapatos"]);
+
+    const saved = page.waitForResponse("**/api/tasks/order");
+    release();
+    await saved;
+    await sort(page).selectOption("Orden manual");
+    await expect(titles(page)).toHaveText(["Agua", "Zapatos", "Mesa"]);
+  });
+
+  test("sigue a la tarea creada según el orden elegido mientras se guardaba", async ({ page }) => {
+    for (const title of ["Banco", "Cama", "Duna"]) await createTask(page, title);
+    await sort(page).selectOption("Tarea");
+
+    const release = await holdRequest(page, "**/api/tasks", "POST");
+    await page.getByLabel("Título de la nueva tarea").fill("Abeja");
+    await page.getByRole("button", { name: "Agregar" }).click();
+    await sort(page).selectOption("Orden manual");
+    release();
+
+    // En el orden manual la nueva queda al final; por título estaría en la primera página.
+    await expect(titles(page)).toHaveText(["Duna", "Abeja"]);
+  });
 });
 
 test.describe("reordenamiento", () => {

@@ -5,6 +5,8 @@ import { z } from "zod";
  * los tipos de TypeScript y los esquemas del documento OpenAPI.
  */
 export const TITLE_MAX_LENGTH = 200;
+/** El formato YYYY-MM-DD no admite años de más de cuatro cifras; el selector del navegador, sí. */
+export const MAX_DUE_DATE = "9999-12-31";
 
 const titleSchema = z
   .string("El título es obligatorio.")
@@ -17,24 +19,38 @@ export const statusSchema = z.enum(
   'El estado debe ser "pending" o "completed".',
 );
 
+/** Fecha sin hora (YYYY-MM-DD). z.iso.date rechaza los días que no existen, como 2026-02-30. */
+const dueDateSchema = z.iso.date({
+  error: ({ input }) =>
+    input === undefined
+      ? "El vencimiento es obligatorio."
+      : "El vencimiento debe ser una fecha real y tener el formato AAAA-MM-DD.",
+});
+
 export const taskSchema = z.object({
   id: z.uuid(),
   title: titleSchema,
   status: statusSchema,
+  /** null en las tareas creadas antes de que existiera el vencimiento. */
+  dueDate: dueDateSchema.nullable(),
 });
 
 export const createTaskSchema = z.strictObject(
-  { title: titleSchema },
-  "El cuerpo debe ser un objeto que solo contenga title.",
+  { title: titleSchema, dueDate: dueDateSchema },
+  "El cuerpo debe ser un objeto que solo contenga title y dueDate.",
 );
 
 export const updateTaskSchema = z
   .strictObject(
-    { title: titleSchema.optional(), status: statusSchema.optional() },
-    "El cuerpo debe ser un objeto que solo contenga title, status o ambos.",
+    {
+      title: titleSchema.optional(),
+      status: statusSchema.optional(),
+      dueDate: dueDateSchema.optional(),
+    },
+    "El cuerpo debe ser un objeto que solo contenga title, status o dueDate.",
   )
-  .refine((changes) => changes.title !== undefined || changes.status !== undefined, {
-    message: "Se debe enviar al menos un campo: title o status.",
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
+    message: "Se debe enviar al menos un campo: title, status o dueDate.",
   });
 
 export const reorderTasksSchema = z.strictObject(

@@ -73,6 +73,12 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX tasks_position ON tasks (position)",
     ],
   },
+  {
+    version: 4,
+    description: "Agregar la fecha en la que se debe realizar la tarea",
+    // Admite NULL: las tareas existentes quedan sin fecha.
+    statements: async () => ["ALTER TABLE tasks ADD COLUMN due_date TEXT"],
+  },
 ];
 
 const CREATE_MIGRATIONS_TABLE = `

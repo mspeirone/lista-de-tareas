@@ -16,6 +16,9 @@ import { taskSchema, type CreateTask, type Task, type UpdateTask } from "@/lib/t
  */
 const LOCAL_DATABASE_URL = "file:tasks.db";
 
+/** Columnas de una tarea, con los nombres del contrato. */
+const TASK_COLUMNS = "id, title, status, due_date AS dueDate";
+
 export type ReorderResult = { ok: true; tasks: Task[] } | { ok: false };
 
 const globalStore = globalThis as typeof globalThis & {
@@ -53,17 +56,17 @@ function openDatabase(): Promise<Client> {
 export const taskStore = {
   async list(): Promise<Task[]> {
     const db = await openDatabase();
-    const { rows } = await db.execute("SELECT id, title, status FROM tasks ORDER BY position");
+    const { rows } = await db.execute(`SELECT ${TASK_COLUMNS} FROM tasks ORDER BY position`);
     return rows.map((row) => taskSchema.parse(row));
   },
 
-  async create({ title }: CreateTask): Promise<Task> {
+  async create({ title, dueDate }: CreateTask): Promise<Task> {
     const db = await openDatabase();
-    const task: Task = { id: crypto.randomUUID(), title, status: "pending" };
+    const task: Task = { id: crypto.randomUUID(), title, status: "pending", dueDate };
     await db.execute({
-      sql: `INSERT INTO tasks (id, title, status, position)
-            VALUES (?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks))`,
-      args: [task.id, task.title, task.status],
+      sql: `INSERT INTO tasks (id, title, status, due_date, position)
+            VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks))`,
+      args: [task.id, task.title, task.status, task.dueDate],
     });
     return task;
   },
@@ -74,10 +77,11 @@ export const taskStore = {
       sql: `UPDATE tasks
             SET title = COALESCE(?, title),
                 status = COALESCE(?, status),
+                due_date = COALESCE(?, due_date),
                 updated_at = ${NOW_SQL}
             WHERE id = ?
-            RETURNING id, title, status`,
-      args: [changes.title ?? null, changes.status ?? null, id],
+            RETURNING ${TASK_COLUMNS}`,
+      args: [changes.title ?? null, changes.status ?? null, changes.dueDate ?? null, id],
     });
     return rows[0] ? taskSchema.parse(rows[0]) : undefined;
   },

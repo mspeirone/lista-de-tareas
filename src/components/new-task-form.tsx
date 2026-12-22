@@ -1,24 +1,32 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { TITLE_MAX_LENGTH } from "@/lib/task-schema";
+import { useToday } from "@/components/use-today";
+import { MAX_DUE_DATE, TITLE_MAX_LENGTH, type CreateTask } from "@/lib/task-schema";
 
 type Props = {
   disabled: boolean;
-  onCreate: (title: string) => Promise<boolean>;
+  onCreate: (task: CreateTask) => Promise<boolean>;
 };
 
 export function NewTaskForm({ disabled, onCreate }: Props) {
   const [title, setTitle] = useState("");
+  /** Vencimiento elegido, o null si no se tocó el campo: en ese caso se propone el día actual. */
+  const [chosenDueDate, setChosenDueDate] = useState<string | null>(null);
+  const today = useToday();
+  const dueDate = chosenDueDate ?? today ?? "";
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!title.trim() || saving) return;
+    if (!title.trim() || !dueDate || saving) return;
 
     setSaving(true);
-    const created = await onCreate(title);
-    if (created) setTitle("");
+    const created = await onCreate({ title, dueDate });
+    if (created) {
+      setTitle("");
+      setChosenDueDate(null);
+    }
     setSaving(false);
   }
 
@@ -38,6 +46,20 @@ export function NewTaskForm({ disabled, onCreate }: Props) {
         enterKeyHint="done"
         disabled={disabled}
       />
+      <div className="new-task-date">
+        <label htmlFor="new-task-due-date">Vencimiento</label>
+        {/* Si se borra la fecha o queda incompleta, el navegador lo indica al enviar. */}
+        <input
+          id="new-task-due-date"
+          className="text-input"
+          type="date"
+          value={dueDate}
+          onChange={(event) => setChosenDueDate(event.target.value)}
+          max={MAX_DUE_DATE}
+          required
+          disabled={disabled}
+        />
+      </div>
       <button
         className="button button-primary"
         type="submit"

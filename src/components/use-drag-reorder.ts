@@ -47,7 +47,8 @@ export function useDragReorder({ ids, disabled, onCommit }: Options) {
   const dragRef = useRef<Drag | null>(null);
   const stopListening = useRef<(() => void) | null>(null);
 
-  const order = drag?.order ?? (pending ? reconcile(pending, ids) : ids);
+  // Si la lista pasó a verse ordenada por un campo, no se muestra el orden pendiente.
+  const order = drag?.order ?? (pending && !disabled ? reconcile(pending, ids) : ids);
   const busy = disabled || pending !== null;
 
   const registerRow = useCallback(
