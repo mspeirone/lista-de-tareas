@@ -2,14 +2,16 @@
 
 Estas reglas orientan; los controles que bloquean un cambio son `npm run check` y la integración continua.
 
-- Alcance: solo lo que pide el README. No agregar base de datos, autenticación ni dependencias sin aprobación de una persona.
+- Alcance: solo lo que pide el README. No agregar otra base de datos, autenticación ni dependencias sin aprobación de una persona.
 - El contrato se define únicamente en `src/lib/task-schema.ts`. No duplicar tipos ni validaciones.
 - Todo cambio en una ruta se refleja en `src/lib/openapi.ts` y en `tests/api.test.ts`.
+- Las migraciones ya aplicadas de `src/lib/migrations.ts` no se modifican: todo cambio del esquema se agrega como una migración nueva al final.
 - La interfaz accede a la API solo mediante `src/lib/api-client.ts`.
 - Textos visibles en español formal; código e identificadores en inglés.
 - Ramas, mensajes de commit y pull requests en español, en infinitivo («Agregar el modo oscuro»).
 - Los colores se definen solo como variables en `src/app/globals.css`, con `light-dark()` para el tema claro y el oscuro. Contraste mínimo en ambos: 4,5:1 para texto y 3:1 para bordes de controles.
-- Antes de dar una tarea por terminada, ejecutar `npm run check`. No desactivar reglas ni pruebas para que pase.
+- Antes de dar una tarea por terminada, ejecutar `npm run check`. Si cambia la interfaz, ejecutar después `npm run test:ui`, que usa el último build. No desactivar reglas ni pruebas para que pase.
+- Antes de publicar, comparar `README.md` y `AGENTS.md` con el cambio completo de la rama y actualizarlos si corresponde, en el mismo pull request. Al pedir la publicación, informar el resultado: qué se actualizó o por qué no hizo falta.
 - Publicar, desplegar y hacer commits requiere la aprobación de una persona.
 
 <!-- BEGIN:nextjs-agent-rules -->
