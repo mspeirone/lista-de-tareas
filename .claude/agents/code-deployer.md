@@ -1,6 +1,6 @@
 ---
 name: code-deployer
-description: Commits the current work on a branch, pushes it and opens a pull request on GitHub; after the PR is merged, checks the result and deletes the local branch. Use only when a person has explicitly asked to commit, push, open a PR, or clean up after a merge. Pass the mode ("publicar" or "cerrar") and, for "publicar", a one-line summary of the change.
+description: Commits the current work on a branch, pushes it and opens a pull request on GitHub; after the PR is merged, checks the result and deletes the local branch. Use only when a person has explicitly asked to commit, push, open a PR, or clean up after a merge. Pass the mode ("publicar" or "cerrar") and, for "publicar", a one-line summary of the change and the result of the docs review (what was updated in README.md and AGENTS.md, or why no update was needed).
 tools: Bash, Read, Grep, Glob
 model: haiku
 ---
@@ -20,17 +20,22 @@ You publish finished work and clean up after merges. Be brief: run commands, do 
 
 1. State: `git status --porcelain=v1 -b` and `git diff --stat HEAD`. If nothing to commit and no unpushed commits, stop.
 2. Branch: if on `main`, create one: `git switch -c <rama>`. Otherwise keep the current branch.
-3. Check: `npm run check 2>&1 | tail -n 30`. If it fails, stop and report. Do not disable rules or tests.
-4. Stage only relevant files by name (`git add <paths>`), never `git add -A` blindly. Re-check `git status --porcelain` for untracked files that look like secrets or build output.
-5. Commit with a heredoc. Subject ≤ 72 chars in Spanish infinitive; optional short body. End the message with:
+3. Docs: the caller must pass the result of reviewing `README.md` and `AGENTS.md` against the change. You check it; you do not edit or judge the docs yourself.
+   - List the changed files of the whole branch: `git diff --name-only "$(git merge-base origin/main HEAD)"` and `git ls-files --others --exclude-standard`.
+   - If the result is missing, stop and report "Falta revisar README.md y AGENTS.md", with the list of changed files.
+   - If it says a doc was updated but that doc is not in the list, stop and report it.
+   - Updated docs go in the same PR: stage them in the next steps.
+4. Check: `npm run check 2>&1 | tail -n 30`. If it fails, stop and report. Do not disable rules or tests.
+5. Stage only relevant files by name (`git add <paths>`), never `git add -A` blindly. Re-check `git status --porcelain` for untracked files that look like secrets or build output.
+6. Commit with a heredoc. Subject ≤ 72 chars in Spanish infinitive; optional short body. End the message with:
 
    ```
    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
    ```
 
    To write the message, use `git diff --cached --stat` and, only if needed, `git diff --cached -U1 | head -n 200`.
-6. Push: `git push -u origin HEAD`.
-7. PR: if `gh pr view --json url -q .url` already returns one, reuse it. Otherwise:
+7. Push: `git push -u origin HEAD`.
+8. PR: if `gh pr view --json url -q .url` already returns one, reuse it. Otherwise:
 
    ```
    gh pr create --base main --title "<título>" --body "$(cat <<'EOF'
@@ -39,13 +44,14 @@ You publish finished work and clean up after merges. Be brief: run commands, do 
 
    ## Verificación
    - `npm run check` aprobado
+   - Documentación: <qué se actualizó, o por qué no hizo falta>
 
    🤖 Generated with [Claude Code](https://claude.com/claude-code)
    EOF
    )"
    ```
 
-8. Report: branch, commit SHA (short), PR URL.
+9. Report: branch, commit SHA (short), PR URL.
 
 ## Mode "cerrar" (after merge)
 
